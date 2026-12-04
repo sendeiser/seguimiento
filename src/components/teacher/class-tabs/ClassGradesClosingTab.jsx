@@ -33,10 +33,19 @@ import {
   getCriteriaTypeMeta,
 } from "../../../lib/pedagogicalReportEngine";
 import {
+  calculateCategoryAverages,
+  calculateStudentPeriodSummary,
+} from "../../../lib/gradeCalculations";
+import {
   exportAcademicClosingToCSV,
   exportDetailedGradesMatrixToCSV,
 } from "../../../lib/reportExporter";
+import {
+  exportAcademicClosingPDF,
+  exportDetailedGradesMatrixPDF,
+} from "../../../lib/pdfReportGenerator";
 import StudentReportModal from "../../reports/StudentReportModal";
+import { fetchAllByIds } from "../../../lib/supabaseFetchAll";
 
 export default function ClassGradesClosingTab({
   classData,
@@ -73,29 +82,27 @@ export default function ClassGradesClosingTab({
       try {
         const sessionIds = sessions.map((s) => s.id);
 
-        // 1. Fetch criteria for all sessions
-        const { data: criteriaData, error: critErr } = await supabase
-          .from("session_criteria")
-          .select("id, session_id, name, max_score")
-          .in("session_id", sessionIds);
+        // 1. Fetch criteria for all sessions (chunked + paginated, no 1000-row cap)
+        const allCrit = await fetchAllByIds(supabase, {
+          table: "session_criteria",
+          select: "id, session_id, name, max_score",
+          column: "session_id",
+          ids: sessionIds,
+        });
 
-        if (critErr) throw critErr;
+        // 2. Fetch ALL grades for these criteria (chunked + paginated)
+        const gradesData = allCrit.length > 0
+          ? await fetchAllByIds(supabase, {
+              table: "grades",
+              select: "class_student_id, criteria_id, score, comment",
+              column: "criteria_id",
+              ids: allCrit.map((c) => c.id),
+            })
+          : [];
 
-        const allCrit = criteriaData || [];
-        if (isMounted) setCriteria(allCrit);
-
-        // 2. Fetch grades for these criteria
-        if (allCrit.length > 0) {
-          const critIds = allCrit.map((c) => c.id);
-          const { data: gradesData, error: gradeErr } = await supabase
-            .from("grades")
-            .select("class_student_id, criteria_id, score, comment")
-            .in("criteria_id", critIds);
-
-          if (gradeErr) throw gradeErr;
-          if (isMounted) setGrades(gradesData || []);
-        } else {
-          if (isMounted) setGrades([]);
+        if (isMounted) {
+          setCriteria(allCrit);
+          setGrades(gradesData);
         }
       } catch (err) {
         console.error("Error loading class grades for closing:", err);
@@ -214,82 +221,32 @@ export default function ClassGradesClosingTab({
     });
   }, [enrichedCriteria, matrixCuatriFilter, matrixTypeFilter]);
 
-  // Calculate academic stats per student
+  // Calculate academic stats per student (3 categories: Clases, TPs, Exámenes)
+  const sessionsWithCriteria = useMemo(() => {
+    return sessions.map((s) => ({
+      ...s,
+      criteria: enrichedCriteria.filter((c) => c.session_id === s.id),
+    }));
+  }, [sessions, enrichedCriteria]);
+
   const studentClosingList = useMemo(() => {
     return students.map((st) => {
       const csId = st.id || st.cs_id;
       const name = getStudentName ? getStudentName(st) : (st.profiles?.full_name || st.student_name || "Sin nombre");
       const dni = st.dni || "—";
 
-      // 1. Calculate for Cuatrimestre 1
-      let c1ScoreSum = 0;
-      let c1MaxSum = 0;
-      let c1PresentCount = 0;
+      const periodSummary = calculateStudentPeriodSummary(
+        sessionsWithCriteria,
+        (c) => gradeLookup[`${csId}_${c.id}`]?.score,
+        (s) => attLookup[`${s.id}_${csId}`]
+      );
 
-      sessionsC1.forEach((s) => {
-        // Attendance
-        const att = attLookup[`${s.id}_${csId}`];
-        const isPresent = att ? (att.is_present !== false && att.status !== "absent") : true;
-        if (isPresent) c1PresentCount++;
-
-        // Grades
-        const sessionCrits = criteria.filter((c) => c.session_id === s.id);
-        sessionCrits.forEach((c) => {
-          const g = gradeLookup[`${csId}_${c.id}`];
-          if (g && g.score !== null && g.score !== undefined && g.score !== "") {
-            const num = parseFloat(g.score);
-            if (!isNaN(num)) {
-              c1ScoreSum += num;
-              c1MaxSum += Number(c.max_score || 10);
-            }
-          }
-        });
-      });
-
-      const avg1 = c1MaxSum > 0 ? (c1ScoreSum / c1MaxSum) * 10 : null;
-      const att1Pct = sessionsC1.length > 0 ? Math.round((c1PresentCount / sessionsC1.length) * 100) : 100;
-
-      // 2. Calculate for Cuatrimestre 2
-      let c2ScoreSum = 0;
-      let c2MaxSum = 0;
-      let c2PresentCount = 0;
-
-      sessionsC2.forEach((s) => {
-        // Attendance
-        const att = attLookup[`${s.id}_${csId}`];
-        const isPresent = att ? (att.is_present !== false && att.status !== "absent") : true;
-        if (isPresent) c2PresentCount++;
-
-        // Grades
-        const sessionCrits = criteria.filter((c) => c.session_id === s.id);
-        sessionCrits.forEach((c) => {
-          const g = gradeLookup[`${csId}_${c.id}`];
-          if (g && g.score !== null && g.score !== undefined && g.score !== "") {
-            const num = parseFloat(g.score);
-            if (!isNaN(num)) {
-              c2ScoreSum += num;
-              c2MaxSum += Number(c.max_score || 10);
-            }
-          }
-        });
-      });
-
-      const avg2 = c2MaxSum > 0 ? (c2ScoreSum / c2MaxSum) * 10 : null;
-      const att2Pct = sessionsC2.length > 0 ? Math.round((c2PresentCount / sessionsC2.length) * 100) : 100;
-
-      // 3. Overall Annual Synthesis
-      let finalAvg = null;
-      if (avg1 !== null && avg2 !== null) {
-        finalAvg = Number(((avg1 + avg2) / 2).toFixed(2));
-      } else if (avg1 !== null) {
-        finalAvg = Number(avg1.toFixed(2));
-      } else if (avg2 !== null) {
-        finalAvg = Number(avg2.toFixed(2));
-      }
-
-      const totalSessionsCount = sessions.length;
-      const totalPresentCount = c1PresentCount + c2PresentCount;
-      const finalAttPct = totalSessionsCount > 0 ? Math.round((totalPresentCount / totalSessionsCount) * 100) : 100;
+      const avg1 = periodSummary.c1.overallAvg;
+      const att1Pct = periodSummary.c1.attendancePct;
+      const avg2 = periodSummary.c2.overallAvg;
+      const att2Pct = periodSummary.c2.attendancePct;
+      const finalAvg = periodSummary.annual.overallAvg;
+      const finalAttPct = periodSummary.annual.attendancePct;
 
       const statusObj = calculateAcademicStatus(finalAvg ?? 0, finalAttPct);
 
@@ -298,6 +255,9 @@ export default function ClassGradesClosingTab({
         csId,
         name,
         dni,
+        c1Breakdown: periodSummary.c1,
+        c2Breakdown: periodSummary.c2,
+        annualBreakdown: periodSummary.annual,
         avg1,
         att1Pct,
         sessionsC1Count: sessionsC1.length,
@@ -310,53 +270,31 @@ export default function ClassGradesClosingTab({
         status: statusObj.status,
       };
     });
-  }, [students, sessions, criteria, grades, sessionsC1, sessionsC2, attLookup, gradeLookup, getStudentName]);
+  }, [students, sessionsWithCriteria, sessionsC1.length, sessionsC2.length, attLookup, gradeLookup, getStudentName]);
 
-  // Compute student stats for the detailed matrix (Class average vs Exam/TP average)
+  // Compute student stats for the detailed matrix (Prom. Clases, Prom. TPs, Prom. Exámenes, Prom. General)
   const matrixStudents = useMemo(() => {
+    const cuatriScopedCriteria = enrichedCriteria.filter(
+      (c) => matrixCuatriFilter === "all" || String(c.cuatrimestre) === String(matrixCuatriFilter)
+    );
+
     return studentClosingList.map((st) => {
       const csId = st.csId;
+      const catAvgs = calculateCategoryAverages(
+        cuatriScopedCriteria,
+        (c) => gradeLookup[`${csId}_${c.id}`]?.score
+      );
 
-      let classScoreSum = 0;
-      let classMaxSum = 0;
-      let examScoreSum = 0;
-      let examMaxSum = 0;
-      let filteredScoreSum = 0;
-      let filteredMaxSum = 0;
-
-      enrichedCriteria.forEach((c) => {
-        const g = gradeLookup[`${csId}_${c.id}`];
-        if (g && g.score !== null && g.score !== undefined && g.score !== "") {
-          const num = parseFloat(g.score);
-          if (!isNaN(num)) {
-            const max = Number(c.max_score || 10);
-            if (c.type === "class") {
-              classScoreSum += num;
-              classMaxSum += max;
-            } else {
-              // exam or assignment
-              examScoreSum += num;
-              examMaxSum += max;
-            }
-
-            const matchesCuatri = matrixCuatriFilter === "all" || String(c.cuatrimestre) === String(matrixCuatriFilter);
-            const matchesType = matrixTypeFilter === "all" || c.type === matrixTypeFilter;
-            if (matchesCuatri && matchesType) {
-              filteredScoreSum += num;
-              filteredMaxSum += max;
-            }
-          }
-        }
-      });
-
-      const classAvg = classMaxSum > 0 ? (classScoreSum / classMaxSum) * 10 : null;
-      const examAvg = examMaxSum > 0 ? (examScoreSum / examMaxSum) * 10 : null;
-      const matrixTotalAvg = filteredMaxSum > 0 ? (filteredScoreSum / filteredMaxSum) * 10 : null;
+      let matrixTotalAvg = catAvgs.overallAvg;
+      if (matrixTypeFilter === "class") matrixTotalAvg = catAvgs.classAvg;
+      else if (matrixTypeFilter === "assignment") matrixTotalAvg = catAvgs.tpAvg;
+      else if (matrixTypeFilter === "exam") matrixTotalAvg = catAvgs.examAvg;
 
       return {
         ...st,
-        classAvg,
-        examAvg,
+        classAvg: catAvgs.classAvg,
+        tpAvg: catAvgs.tpAvg,
+        examAvg: catAvgs.examAvg,
         matrixTotalAvg,
       };
     });
@@ -438,6 +376,41 @@ export default function ClassGradesClosingTab({
     }
   };
 
+  const handleExportPDF = () => {
+    if (loading) return;
+    if (viewMode === "matrix") {
+      const periodLabel =
+        matrixCuatriFilter === "1"
+          ? "1° Cuatrimestre"
+          : matrixCuatriFilter === "2"
+          ? "2° Cuatrimestre"
+          : "Año Completo";
+      const categoryLabel =
+        matrixTypeFilter === "exam"
+          ? "Examenes"
+          : matrixTypeFilter === "assignment"
+          ? "Trabajos Practicos"
+          : matrixTypeFilter === "class"
+          ? "Clases"
+          : "Todas las Categorias";
+
+      exportDetailedGradesMatrixPDF({
+        className: classData?.name || "Curso",
+        students: filteredMatrixStudents,
+        criteria: filteredMatrixCriteria,
+        gradeLookup,
+        periodLabel,
+        categoryLabel,
+      });
+    } else {
+      exportAcademicClosingPDF({
+        className: classData?.name || "Curso",
+        students: filteredStudents,
+        summaryMetrics,
+      });
+    }
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -460,25 +433,25 @@ export default function ClassGradesClosingTab({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-5 animate-in fade-in duration-300">
       {/* Top Banner & Title */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)]">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] text-[#3730A3] flex items-center justify-center shrink-0">
             {viewMode === "closing" ? (
-              <GraduationCap className="w-6 h-6" />
+              <GraduationCap className="w-5 h-5" />
             ) : (
-              <FileSpreadsheet className="w-6 h-6" />
+              <FileSpreadsheet className="w-5 h-5" />
             )}
           </div>
           <div>
-            <h2 className="text-xl font-['Outfit'] font-black text-slate-900 tracking-tight flex items-center gap-2">
-              {viewMode === "closing" ? "Sábana Académica y Cierre de Notas" : "Sábana Detallada de Notas"}
-              <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+            <h2 className="text-lg sm:text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight flex items-center gap-2 flex-wrap">
+              <span>{viewMode === "closing" ? "Sábana Académica y Cierre de Notas" : "Sábana Detallada de Notas"}</span>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
                 Oficial Notyx
               </span>
             </h2>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
+            <p className="text-xs text-[#475063] font-medium mt-0.5">
               {viewMode === "closing"
                 ? "Cálculo automático de promedios cuatrimestrales, porcentaje de asistencia y dictamen final de aprobación."
                 : "Planilla integral con desglose de cada evaluación individual dividida entre clases, prácticos y exámenes."}
@@ -487,74 +460,81 @@ export default function ClassGradesClosingTab({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           <Button
             type="button"
-            variant="outline"
-            onClick={handlePrint}
-            className="rounded-2xl h-11 px-4 text-xs font-bold border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-2 shadow-2xs cursor-pointer"
+            onClick={handleExportPDF}
+            disabled={loading}
+            className="bg-[#14171F] hover:bg-[#1E293B] text-white rounded-xl h-10 px-4 text-xs font-semibold tracking-wide shadow-[0_1px_3px_rgba(20,23,31,0.22)] flex items-center gap-2 cursor-pointer transition-[background-color,transform] duration-150 active:scale-95"
           >
-            <Printer className="w-4 h-4 text-slate-500" />
-            <span>Imprimir {viewMode === "closing" ? "Acta" : "Planilla"}</span>
+            <FileText className="w-4 h-4 text-[#C7D2FE]" />
+            <span>Descargar {viewMode === "closing" ? "Acta" : "Planilla"} PDF</span>
           </Button>
 
           <Button
             type="button"
             onClick={handleExportCSV}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl h-11 px-5 text-xs font-['Outfit'] font-black uppercase tracking-wider shadow-md shadow-emerald-600/20 flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+            className="bg-[#059669] hover:bg-[#047857] text-white rounded-xl h-10 px-4 text-xs font-semibold tracking-wide shadow-[0_1px_3px_rgba(5,150,105,0.22)] flex items-center gap-2 cursor-pointer transition-[background-color,transform] duration-150 active:scale-95"
           >
             <Download className="w-4 h-4" />
-            <span>Exportar {viewMode === "closing" ? "Cierre" : "Sábana"} CSV</span>
+            <span>Exportar CSV</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handlePrint}
+            className="rounded-xl h-10 px-3.5 text-xs font-semibold bg-[#F6F5F0] border-[#D5D0BC] text-[#14171F] hover:bg-[#EFECE4] flex items-center gap-1.5 cursor-pointer transition-[background-color,border-color,transform] duration-150"
+            title="Imprimir vista actual"
+          >
+            <Printer className="w-4 h-4 text-[#475063]" />
+            <span className="hidden sm:inline">Imprimir</span>
           </Button>
         </div>
       </div>
 
-      {/* Apple-style Segmented View Switcher */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-3xl border border-slate-200/80 shadow-xs">
-        <div className="inline-flex p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/60 gap-1 self-start sm:self-auto w-full sm:w-auto">
+      {/* Editorial Segmented View Switcher */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)]">
+        <div className="apple-segmented-control self-start sm:self-auto w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setViewMode("closing")}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-['Outfit'] font-black uppercase tracking-wider transition-all cursor-pointer ${
-              viewMode === "closing"
-                ? "bg-white text-indigo-700 shadow-sm border border-slate-200/80"
-                : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
+            className={`apple-segmented-item flex-1 sm:flex-none justify-center ${
+              viewMode === "closing" ? "active" : ""
             }`}
           >
-            <GraduationCap className="w-4 h-4 text-indigo-600" />
+            <GraduationCap className="w-4 h-4 text-[#3730A3]" />
             <span>Resumen de Cierre</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode("matrix")}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-['Outfit'] font-black uppercase tracking-wider transition-all cursor-pointer ${
-              viewMode === "matrix"
-                ? "bg-white text-indigo-700 shadow-sm border border-slate-200/80"
-                : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
+            className={`apple-segmented-item flex-1 sm:flex-none justify-center ${
+              viewMode === "matrix" ? "active" : ""
             }`}
           >
-            <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
+            <FileSpreadsheet className="w-4 h-4 text-[#3730A3]" />
             <span>Sábana Detallada</span>
-            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70">
-              {enrichedCriteria.length} evals.
+            <span className="text-[10px] font-mono font-bold tabular-nums px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
+              {enrichedCriteria.length}
             </span>
           </button>
         </div>
 
-        <div className="text-xs text-slate-500 font-medium px-2 flex items-center gap-2">
+        <div className="text-xs text-[#475063] font-medium px-2 flex items-center gap-2">
           {viewMode === "closing" ? (
             <span>Vista ejecutiva para cierre de actas y dictamen</span>
           ) : (
             <span className="flex items-center gap-1.5 flex-wrap">
-              <span className="w-2 h-2 rounded-full bg-purple-500" />
-              <span className="font-bold text-slate-700">🎯 Exámenes</span>
-              <span className="text-slate-300">•</span>
-              <span className="w-2 h-2 rounded-full bg-blue-500" />
-              <span className="font-bold text-slate-700">📄 TPs</span>
-              <span className="text-slate-300">•</span>
-              <span className="w-2 h-2 rounded-full bg-slate-400" />
-              <span className="font-bold text-slate-700">📝 Clases</span>
+              <span className="w-2 h-2 rounded-full bg-[#3730A3]" />
+              <span className="font-semibold text-[#14171F]">Exámenes</span>
+              <span className="text-[#D5D0BC]">•</span>
+              <span className="w-2 h-2 rounded-full bg-[#059669]" />
+              <span className="font-semibold text-[#14171F]">TPs</span>
+              <span className="text-[#D5D0BC]">•</span>
+              <span className="w-2 h-2 rounded-full bg-[#6E7687]" />
+              <span className="font-semibold text-[#14171F]">Clases</span>
             </span>
           )}
         </div>
@@ -562,127 +542,127 @@ export default function ClassGradesClosingTab({
 
       {/* VIEW MODE 1: RESUMEN DE CIERRE */}
       {viewMode === "closing" && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Cohort Performance Overview Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             {/* Card 1: Promedio General */}
-            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs relative overflow-hidden">
+            <div className="bg-white p-5 rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)]">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687]">
                   Promedio General
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE] flex items-center justify-center">
                   <TrendingUp className="w-4 h-4" />
                 </div>
               </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-['Outfit'] font-black text-slate-900 tracking-tight">
+              <div className="mt-2.5 flex items-baseline gap-1.5">
+                <span className="text-3xl font-mono font-bold tabular-nums text-[#14171F] tracking-tight">
                   {summaryMetrics.avgGrade}
                 </span>
-                <span className="text-xs font-bold text-slate-400">/ 10</span>
+                <span className="text-xs font-mono font-semibold text-[#6E7687]">/ 10</span>
               </div>
-              <p className="text-[11px] font-medium text-slate-500 mt-1">
-                Asistencia promedio: <strong className="text-slate-800">{summaryMetrics.avgAtt}%</strong>
+              <p className="text-[11px] font-medium text-[#475063] mt-1">
+                Asistencia promedio: <strong className="font-mono tabular-nums text-[#14171F]">{summaryMetrics.avgAtt}%</strong>
               </p>
             </div>
 
             {/* Card 2: Promocionados */}
-            <div className="bg-white p-5 rounded-3xl border border-emerald-200/70 shadow-xs relative overflow-hidden bg-gradient-to-br from-emerald-50/20 to-transparent">
+            <div className="bg-[#ECFDF5] p-5 rounded-2xl border border-[#A7F3D0] shadow-[0_2px_6px_rgba(20,23,31,0.03)]">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#065F46]">
                   Promocionados
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-emerald-100/70 text-emerald-700 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-white text-[#059669] border border-[#A7F3D0] flex items-center justify-center">
                   <CheckCircle2 className="w-4 h-4" />
                 </div>
               </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-['Outfit'] font-black text-emerald-900 tracking-tight">
+              <div className="mt-2.5 flex items-baseline gap-2">
+                <span className="text-3xl font-mono font-bold tabular-nums text-[#065F46] tracking-tight">
                   {summaryMetrics.promoCount}
                 </span>
-                <span className="text-xs font-black text-emerald-700">({summaryMetrics.promoPct}%)</span>
+                <span className="text-xs font-mono font-bold tabular-nums text-[#059669]">({summaryMetrics.promoPct}%)</span>
               </div>
-              <p className="text-[11px] font-medium text-emerald-600 mt-1">
+              <p className="text-[11px] font-medium text-[#047857] mt-1">
                 Promedio ≥ 7.0 y Asist. ≥ 75%
               </p>
             </div>
 
             {/* Card 3: Regulares */}
-            <div className="bg-white p-5 rounded-3xl border border-amber-200/70 shadow-xs relative overflow-hidden bg-gradient-to-br from-amber-50/20 to-transparent">
+            <div className="bg-[#FFFBEB] p-5 rounded-2xl border border-[#FDE68A] shadow-[0_2px_6px_rgba(20,23,31,0.03)]">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-widest text-amber-700">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#92400E]">
                   Regulares / Aprobados
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-amber-100/70 text-amber-700 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-white text-[#D97706] border border-[#FDE68A] flex items-center justify-center">
                   <AlertCircle className="w-4 h-4" />
                 </div>
               </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-['Outfit'] font-black text-amber-900 tracking-tight">
+              <div className="mt-2.5 flex items-baseline gap-2">
+                <span className="text-3xl font-mono font-bold tabular-nums text-[#92400E] tracking-tight">
                   {summaryMetrics.regulCount}
                 </span>
-                <span className="text-xs font-black text-amber-700">({summaryMetrics.regulPct}%)</span>
+                <span className="text-xs font-mono font-bold tabular-nums text-[#B45309]">({summaryMetrics.regulPct}%)</span>
               </div>
-              <p className="text-[11px] font-medium text-amber-600 mt-1">
+              <p className="text-[11px] font-medium text-[#B45309] mt-1">
                 Promedio 4.0 - 6.9 y Asist. ≥ 60%
               </p>
             </div>
 
             {/* Card 4: Recuperatorio */}
-            <div className="bg-white p-5 rounded-3xl border border-rose-200/70 shadow-xs relative overflow-hidden bg-gradient-to-br from-rose-50/20 to-transparent">
+            <div className="bg-[#FEF2F2] p-5 rounded-2xl border border-[#FECACA] shadow-[0_2px_6px_rgba(20,23,31,0.03)]">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-widest text-rose-700">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#991B1B]">
                   Recuperatorio
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-rose-100/70 text-rose-700 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-white text-[#DC2626] border border-[#FECACA] flex items-center justify-center">
                   <XCircle className="w-4 h-4" />
                 </div>
               </div>
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-3xl font-['Outfit'] font-black text-rose-900 tracking-tight">
+              <div className="mt-2.5 flex items-baseline gap-2">
+                <span className="text-3xl font-mono font-bold tabular-nums text-[#991B1B] tracking-tight">
                   {summaryMetrics.recupCount}
                 </span>
-                <span className="text-xs font-black text-rose-700">({summaryMetrics.recupPct}%)</span>
+                <span className="text-xs font-mono font-bold tabular-nums text-[#DC2626]">({summaryMetrics.recupPct}%)</span>
               </div>
-              <p className="text-[11px] font-medium text-rose-600 mt-1">
+              <p className="text-[11px] font-medium text-[#B91C1C] mt-1">
                 Promedio &lt; 4.0 o baja asistencia
               </p>
             </div>
           </div>
 
           {/* Toolbar: Filters & Scope */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs print:hidden">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#EFECE4] p-3.5 rounded-2xl border border-[#E2DEC9] print:hidden">
             {/* Search Input */}
             <div className="relative flex-1 max-w-sm">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#6E7687] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Buscar por alumno o DNI..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-2xs"
+                className="w-full bg-white border border-[#D5D0BC] rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-[#14171F] placeholder-[#6E7687] outline-none focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/15 transition-[border-color,box-shadow] duration-150"
               />
             </div>
 
             {/* Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1 hidden sm:inline">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7687] mr-1 hidden sm:inline">
                 Estado:
               </span>
               {[
                 { key: "all", label: "Todos" },
-                { key: "promocionado", label: "Promocionados (🟢)" },
-                { key: "aprobado", label: "Regulares (🟡)" },
-                { key: "recuperatorio", label: "Recuperatorio (🔴)" },
+                { key: "promocionado", label: "Promocionados" },
+                { key: "aprobado", label: "Regulares" },
+                { key: "recuperatorio", label: "Recuperatorio" },
               ].map((f) => (
                 <button
                   key={f.key}
                   type="button"
                   onClick={() => setStatusFilter(f.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color,border-color] duration-150 cursor-pointer border ${
                     statusFilter === f.key
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                      ? "bg-[#14171F] text-white border-[#14171F]"
+                      : "bg-white text-[#475063] border-[#D5D0BC] hover:bg-[#FBF9F5] hover:text-[#14171F]"
                   }`}
                 >
                   {f.label}
@@ -692,64 +672,64 @@ export default function ClassGradesClosingTab({
           </div>
 
           {/* Main Closing Spreadsheet Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] overflow-hidden">
             {loading ? (
               <div className="flex flex-col items-center justify-center py-20 gap-3">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
-                <p className="text-xs font-bold text-slate-400">Calculando promedios y cierres de la clase...</p>
+                <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#3730A3] border-t-transparent" />
+                <p className="text-xs font-semibold text-[#6E7687]">Calculando promedios y cierres de la clase...</p>
               </div>
             ) : filteredStudents.length === 0 ? (
               <div className="py-16 text-center space-y-2">
-                <FileSpreadsheet className="w-10 h-10 text-slate-300 mx-auto" />
-                <p className="text-sm font-bold text-slate-600">No se encontraron alumnos con los filtros seleccionados.</p>
-                <p className="text-xs text-slate-400">Intenta cambiar el término de búsqueda o el filtro de estado.</p>
+                <FileSpreadsheet className="w-10 h-10 text-[#D5D0BC] mx-auto" />
+                <p className="text-sm font-semibold text-[#14171F]">No se encontraron alumnos con los filtros seleccionados.</p>
+                <p className="text-xs text-[#6E7687]">Intenta cambiar el término de búsqueda o el filtro de estado.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50/80 border-b border-slate-200/80 text-slate-700">
-                      <th className="py-4 px-5 font-bold uppercase tracking-wider text-[10px]">Estudiante</th>
-                      <th className="py-4 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-100">
+                    <tr className="bg-[#FBF9F5] border-b border-[#E2DEC9] text-[#475063]">
+                      <th className="py-3.5 px-5 font-bold uppercase tracking-wider text-[10px]">Estudiante</th>
+                      <th className="py-3.5 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9]/70">
                         1º Cuatrimestre
                       </th>
-                      <th className="py-4 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-100">
+                      <th className="py-3.5 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9]/70">
                         2º Cuatrimestre
                       </th>
-                      <th className="py-4 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-100 bg-indigo-50/40 text-indigo-900">
+                      <th className="py-3.5 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9]/70 bg-[#EEF2FF] text-[#3730A3]">
                         Promedio Anual
                       </th>
-                      <th className="py-4 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-100">
+                      <th className="py-3.5 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9]/70">
                         Asist. Anual
                       </th>
-                      <th className="py-4 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-100">
+                      <th className="py-3.5 px-4 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9]/70">
                         Condición Final
                       </th>
-                      <th className="py-4 px-5 font-bold uppercase tracking-wider text-[10px] text-right border-l border-slate-100 print:hidden">
+                      <th className="py-3.5 px-5 font-bold uppercase tracking-wider text-[10px] text-right border-l border-[#E2DEC9]/70 print:hidden">
                         Acción
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E2DEC9]/70">
                     {filteredStudents.map((item) => {
                       const status = item.statusObj;
                       return (
                         <tr
                           key={item.csId}
-                          className="hover:bg-slate-50/70 transition-colors group cursor-pointer"
+                          className="hover:bg-[#FBF9F5] transition-colors group cursor-pointer"
                           onClick={() => setSelectedStudentDetail(item)}
                         >
                           {/* Student info */}
-                          <td className="py-4 px-5">
+                          <td className="py-3.5 px-5">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-['Outfit'] font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                              <div className="w-9 h-9 rounded-xl bg-[#14171F] text-white font-['Bricolage_Grotesque'] font-bold text-sm flex items-center justify-center shrink-0">
                                 {item.name[0]}
                               </div>
                               <div>
-                                <p className="font-['Outfit'] font-black text-sm text-slate-900 leading-tight">
+                                <p className="font-['Bricolage_Grotesque'] font-bold text-sm text-[#14171F] leading-tight">
                                   {item.name}
                                 </p>
-                                <span className="text-[11px] font-bold text-slate-400">
+                                <span className="text-[11px] font-mono text-[#6E7687]">
                                   DNI: {item.dni}
                                 </span>
                               </div>
@@ -757,74 +737,84 @@ export default function ClassGradesClosingTab({
                           </td>
 
                           {/* 1º Cuatrimestre */}
-                          <td className="py-4 px-4 text-center border-l border-slate-100">
+                          <td className="py-3.5 px-4 text-center border-l border-[#E2DEC9]/70">
                             <div className="flex flex-col items-center gap-1">
-                              <span className={`font-['Outfit'] font-black text-sm px-2.5 py-0.5 rounded-lg ${
+                              <span className={`font-mono font-bold tabular-nums text-sm px-2.5 py-0.5 rounded-lg border ${
                                 item.avg1 !== null
                                   ? item.avg1 >= 7
-                                    ? "bg-emerald-50 text-emerald-800"
+                                    ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
                                     : item.avg1 >= 4
-                                    ? "bg-amber-50 text-amber-800"
-                                    : "bg-rose-50 text-rose-800"
-                                  : "text-slate-400"
+                                    ? "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]"
+                                    : "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
+                                  : "text-[#6E7687] border-transparent"
                               }`}>
                                 {item.avg1 !== null ? item.avg1.toFixed(1) : "—"}
                               </span>
-                              <span className="text-[10px] font-bold text-slate-400">
-                                {item.att1Pct}% asist. ({item.sessionsC1Count} cl.)
+                              {item.avg1 !== null && (
+                                <span className="text-[9px] font-mono tabular-nums text-[#475063]">
+                                  C:{item.c1Breakdown?.classAvg !== null ? item.c1Breakdown.classAvg.toFixed(1) : "—"} · TP:{item.c1Breakdown?.tpAvg !== null ? item.c1Breakdown.tpAvg.toFixed(1) : "—"} · EX:{item.c1Breakdown?.examAvg !== null ? item.c1Breakdown.examAvg.toFixed(1) : "—"}
+                                </span>
+                              )}
+                              <span className="text-[10px] font-mono tabular-nums text-[#6E7687]">
+                                {item.att1Pct}% ({item.sessionsC1Count} cl.)
                               </span>
                             </div>
                           </td>
 
                           {/* 2º Cuatrimestre */}
-                          <td className="py-4 px-4 text-center border-l border-slate-100">
+                          <td className="py-3.5 px-4 text-center border-l border-[#E2DEC9]/70">
                             <div className="flex flex-col items-center gap-1">
-                              <span className={`font-['Outfit'] font-black text-sm px-2.5 py-0.5 rounded-lg ${
+                              <span className={`font-mono font-bold tabular-nums text-sm px-2.5 py-0.5 rounded-lg border ${
                                 item.avg2 !== null
                                   ? item.avg2 >= 7
-                                    ? "bg-emerald-50 text-emerald-800"
+                                    ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
                                     : item.avg2 >= 4
-                                    ? "bg-amber-50 text-amber-800"
-                                    : "bg-rose-50 text-rose-800"
-                                  : "text-slate-400"
+                                    ? "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]"
+                                    : "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
+                                  : "text-[#6E7687] border-transparent"
                               }`}>
                                 {item.avg2 !== null ? item.avg2.toFixed(1) : "—"}
                               </span>
-                              <span className="text-[10px] font-bold text-slate-400">
-                                {item.att2Pct}% asist. ({item.sessionsC2Count} cl.)
+                              {item.avg2 !== null && (
+                                <span className="text-[9px] font-mono tabular-nums text-[#475063]">
+                                  C:{item.c2Breakdown?.classAvg !== null ? item.c2Breakdown.classAvg.toFixed(1) : "—"} · TP:{item.c2Breakdown?.tpAvg !== null ? item.c2Breakdown.tpAvg.toFixed(1) : "—"} · EX:{item.c2Breakdown?.examAvg !== null ? item.c2Breakdown.examAvg.toFixed(1) : "—"}
+                                </span>
+                              )}
+                              <span className="text-[10px] font-mono tabular-nums text-[#6E7687]">
+                                {item.att2Pct}% ({item.sessionsC2Count} cl.)
                               </span>
                             </div>
                           </td>
 
                           {/* Promedio Anual */}
-                          <td className="py-4 px-4 text-center border-l border-slate-100 bg-indigo-50/20">
+                          <td className="py-3.5 px-4 text-center border-l border-[#E2DEC9]/70 bg-[#EEF2FF]/35">
                             <div className="inline-flex items-center justify-center">
-                              <span className="text-base font-['Outfit'] font-black text-indigo-900 bg-white px-3 py-1 rounded-xl border border-indigo-200/80 shadow-2xs">
+                              <span className="text-base font-mono font-bold tabular-nums text-[#3730A3] bg-white px-3 py-1 rounded-xl border border-[#C7D2FE]">
                                 {item.finalAvg !== null ? item.finalAvg.toFixed(1) : "—"}
                               </span>
                             </div>
                           </td>
 
                           {/* Asistencia Anual */}
-                          <td className="py-4 px-4 text-center border-l border-slate-100">
+                          <td className="py-3.5 px-4 text-center border-l border-[#E2DEC9]/70">
                             <div className="flex flex-col items-center gap-1">
-                              <span className={`text-xs font-black ${
+                              <span className={`text-xs font-mono font-bold tabular-nums ${
                                 item.finalAttPct >= 75
-                                  ? "text-emerald-700"
+                                  ? "text-[#059669]"
                                   : item.finalAttPct >= 60
-                                  ? "text-amber-700"
-                                  : "text-rose-700"
+                                  ? "text-[#D97706]"
+                                  : "text-[#DC2626]"
                               }`}>
                                 {item.finalAttPct}%
                               </span>
-                              <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                              <div className="w-16 h-1.5 rounded-full bg-[#EFECE4] overflow-hidden border border-[#E2DEC9]">
                                 <div
                                   className={`h-full rounded-full ${
                                     item.finalAttPct >= 75
-                                      ? "bg-emerald-500"
+                                      ? "bg-[#059669]"
                                       : item.finalAttPct >= 60
-                                      ? "bg-amber-500"
-                                      : "bg-rose-500"
+                                      ? "bg-[#D97706]"
+                                      : "bg-[#DC2626]"
                                   }`}
                                   style={{ width: `${item.finalAttPct}%` }}
                                 />
@@ -833,9 +823,9 @@ export default function ClassGradesClosingTab({
                           </td>
 
                           {/* Condición Final Badge */}
-                          <td className="py-4 px-4 text-center border-l border-slate-100">
+                          <td className="py-3.5 px-4 text-center border-l border-[#E2DEC9]/70">
                             <span
-                              className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-xl border ${status.colorClass} shadow-2xs`}
+                              className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border ${status.colorClass}`}
                             >
                               <span className={`w-2 h-2 rounded-full ${status.dotColor}`} />
                               {status.label}
@@ -843,12 +833,12 @@ export default function ClassGradesClosingTab({
                           </td>
 
                           {/* Action buttons */}
-                          <td className="py-4 px-5 text-right border-l border-slate-100 print:hidden" onClick={(e) => e.stopPropagation()}>
+                          <td className="py-3.5 px-5 text-right border-l border-[#E2DEC9]/70 print:hidden" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setSelectedStudentDetail(item)}
-                                className="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all cursor-pointer"
+                                className="p-2 rounded-lg text-[#6E7687] hover:text-[#3730A3] hover:bg-[#EEF2FF] transition-colors cursor-pointer"
                                 title="Ver desglose detallado de notas"
                               >
                                 <Eye className="w-4 h-4" />
@@ -856,10 +846,10 @@ export default function ClassGradesClosingTab({
                               <button
                                 type="button"
                                 onClick={() => setActiveReportStudent(item.student)}
-                                className="text-xs font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200/80 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+                                className="text-xs font-semibold text-[#3730A3] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                                 title="Abrir informe pedagógico y devolución"
                               >
-                                <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+                                <Sparkles className="w-3.5 h-3.5" />
                                 <span className="hidden sm:inline">Boletín</span>
                               </button>
                             </div>
@@ -879,38 +869,38 @@ export default function ClassGradesClosingTab({
       {viewMode === "matrix" && (
         <div className="space-y-4">
           {/* Matrix Filter Controls Bar */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs print:hidden">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-[#EFECE4] p-3.5 rounded-2xl border border-[#E2DEC9] print:hidden">
             {/* Search Input */}
             <div className="relative flex-1 max-w-sm">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#6E7687] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Buscar alumno en sábana..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-2 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-2xs"
+                className="w-full bg-white border border-[#D5D0BC] rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-[#14171F] placeholder-[#6E7687] outline-none focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/15 transition-[border-color,box-shadow] duration-150"
               />
             </div>
 
             {/* Evaluation Type Filters */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1 hidden sm:inline">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7687] mr-1 hidden sm:inline">
                 Categoría:
               </span>
               {[
                 { key: "all", label: `Todas (${criteriaCounts.all})` },
-                { key: "exam", label: `🎯 Exámenes (${criteriaCounts.exam})` },
-                { key: "assignment", label: `📄 TPs (${criteriaCounts.assignment})` },
-                { key: "class", label: `📝 Clases (${criteriaCounts.class})` },
+                { key: "exam", label: `Exámenes (${criteriaCounts.exam})` },
+                { key: "assignment", label: `TPs (${criteriaCounts.assignment})` },
+                { key: "class", label: `Clases (${criteriaCounts.class})` },
               ].map((f) => (
                 <button
                   key={f.key}
                   type="button"
                   onClick={() => setMatrixTypeFilter(f.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color,border-color] duration-150 cursor-pointer border ${
                     matrixTypeFilter === f.key
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                      ? "bg-[#14171F] text-white border-[#14171F]"
+                      : "bg-white text-[#475063] border-[#D5D0BC] hover:bg-[#FBF9F5]"
                   }`}
                 >
                   {f.label}
@@ -919,7 +909,7 @@ export default function ClassGradesClosingTab({
             </div>
 
             {/* Cuatrimestre Scope for Matrix */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/60 self-start lg:self-auto">
+            <div className="apple-segmented-control self-start lg:self-auto bg-white border border-[#D5D0BC]">
               {[
                 { key: "all", label: "Año Completo" },
                 { key: "1", label: "1º Cuatr." },
@@ -929,10 +919,10 @@ export default function ClassGradesClosingTab({
                   key={c.key}
                   type="button"
                   onClick={() => setMatrixCuatriFilter(c.key)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-[background-color,color] duration-150 cursor-pointer ${
                     matrixCuatriFilter === c.key
-                      ? "bg-white text-indigo-700 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-800"
+                      ? "bg-[#14171F] text-white"
+                      : "text-[#475063] hover:text-[#14171F]"
                   }`}
                 >
                   {c.label}
@@ -942,34 +932,34 @@ export default function ClassGradesClosingTab({
           </div>
 
           {/* Matrix Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] overflow-hidden">
             {loading ? (
               <div className="flex flex-col items-center justify-center py-20 gap-3">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
-                <p className="text-xs font-bold text-slate-400">Cargando evaluaciones y notas...</p>
+                <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#3730A3] border-t-transparent" />
+                <p className="text-xs font-semibold text-[#6E7687]">Cargando evaluaciones y notas...</p>
               </div>
             ) : filteredMatrixCriteria.length === 0 ? (
               <div className="py-16 text-center space-y-2">
-                <FileSpreadsheet className="w-10 h-10 text-slate-300 mx-auto" />
-                <p className="text-sm font-bold text-slate-600">
+                <FileSpreadsheet className="w-10 h-10 text-[#D5D0BC] mx-auto" />
+                <p className="text-sm font-semibold text-[#14171F]">
                   No hay evaluaciones registradas con los filtros seleccionados.
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[#6E7687]">
                   Probá seleccionando "Todas" o dictando una sesión con criterios evaluativos.
                 </p>
               </div>
             ) : filteredMatrixStudents.length === 0 ? (
               <div className="py-16 text-center space-y-2">
-                <Search className="w-10 h-10 text-slate-300 mx-auto" />
-                <p className="text-sm font-bold text-slate-600">No se encontraron estudiantes para la búsqueda.</p>
+                <Search className="w-10 h-10 text-[#D5D0BC] mx-auto" />
+                <p className="text-sm font-semibold text-[#14171F]">No se encontraron estudiantes para la búsqueda.</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50/90 border-b border-slate-200/80 text-slate-700">
+                    <tr className="bg-[#FBF9F5] border-b border-[#E2DEC9] text-[#475063]">
                       {/* Pinned Left Student Header */}
-                      <th className="sticky left-0 bg-slate-50/95 backdrop-blur-xs z-20 py-4 px-5 font-bold uppercase tracking-wider text-[10px] border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] min-w-[220px]">
+                      <th className="sticky left-0 bg-[#FBF9F5] z-20 py-3.5 px-5 font-bold uppercase tracking-wider text-[10px] border-r border-[#E2DEC9] min-w-[220px]">
                         Estudiante ({filteredMatrixStudents.length})
                       </th>
 
@@ -979,21 +969,21 @@ export default function ClassGradesClosingTab({
                         return (
                           <th
                             key={c.id}
-                            className={`py-3 px-3 text-center border-l border-slate-100 min-w-[125px] max-w-[170px] ${meta.headerClass}`}
+                            className={`py-3 px-3 text-center border-l border-[#E2DEC9]/70 min-w-[125px] max-w-[170px] ${meta.headerClass}`}
                             title={`Sesión: ${c.date} | ${c.name} | Máx: ${c.max_score || 10}`}
                           >
                             <div className="flex flex-col items-center gap-1">
-                              <span className="text-[10px] font-bold text-slate-400">
+                              <span className="text-[10px] font-mono text-[#6E7687]">
                                 {formatDateLabel(c.date)}
                               </span>
-                              <span className="font-['Outfit'] font-black text-xs text-slate-900 truncate max-w-[150px] block">
+                              <span className="font-['Bricolage_Grotesque'] font-bold text-xs text-[#14171F] truncate max-w-[150px] block">
                                 {c.cleanName}
                               </span>
                               <div className="flex items-center gap-1 mt-0.5">
-                                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${meta.badgeClass}`}>
+                                <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-md border ${meta.badgeClass}`}>
                                   {meta.icon} {meta.shortLabel}
                                 </span>
-                                <span className="text-[10px] font-bold text-slate-400">
+                                <span className="text-[10px] font-mono text-[#6E7687]">
                                   / {c.max_score || 10}
                                 </span>
                               </div>
@@ -1002,37 +992,40 @@ export default function ClassGradesClosingTab({
                         );
                       })}
 
-                      {/* Summary Averages Right Columns */}
-                      <th className="py-4 px-3 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-200 bg-slate-100/70 text-slate-700 min-w-[95px]">
+                      {/* Summary Averages Right Columns (3 Categories + General) */}
+                      <th className="py-3.5 px-3 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9] bg-[#FBF9F5] text-[#475063] min-w-[92px]">
                         Prom. Clases
                       </th>
-                      <th className="py-4 px-3 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-200 bg-purple-50/70 text-purple-900 min-w-[105px]">
-                        Prom. Exám/TPs
+                      <th className="py-3.5 px-3 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9] bg-[#F0FDF4]/60 text-[#065F46] min-w-[92px]">
+                        Prom. TPs
                       </th>
-                      <th className="py-4 px-3 font-bold uppercase tracking-wider text-[10px] text-center border-l border-slate-200 bg-indigo-50/80 text-indigo-900 min-w-[105px]">
-                        Promedio Total
+                      <th className="py-3.5 px-3 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9] bg-[#FBF9F5] text-[#3730A3] min-w-[100px]">
+                        Prom. Exámenes
+                      </th>
+                      <th className="py-3.5 px-3 font-bold uppercase tracking-wider text-[10px] text-center border-l border-[#E2DEC9] bg-[#EEF2FF] text-[#3730A3] min-w-[105px]">
+                        Prom. General
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E2DEC9]/70">
                     {filteredMatrixStudents.map((item) => {
                       return (
                         <tr
                           key={item.csId}
-                          className="hover:bg-slate-50/70 transition-colors group cursor-pointer"
+                          className="hover:bg-[#FBF9F5] transition-colors group cursor-pointer"
                           onClick={() => setSelectedStudentDetail(item)}
                         >
                           {/* Pinned Left Student Cell */}
-                          <td className="sticky left-0 bg-white group-hover:bg-slate-50 transition-colors z-10 py-3.5 px-5 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                          <td className="sticky left-0 bg-white group-hover:bg-[#FBF9F5] transition-colors z-10 py-3 px-5 border-r border-[#E2DEC9]">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-['Outfit'] font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                              <div className="w-8 h-8 rounded-lg bg-[#14171F] text-white font-['Bricolage_Grotesque'] font-bold text-xs flex items-center justify-center shrink-0">
                                 {item.name[0]}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-['Outfit'] font-black text-xs text-slate-900 truncate max-w-[150px]">
+                                <p className="font-['Bricolage_Grotesque'] font-bold text-xs text-[#14171F] truncate max-w-[150px]">
                                   {item.name}
                                 </p>
-                                <span className="text-[10px] font-bold text-slate-400 block truncate">
+                                <span className="text-[10px] font-mono text-[#6E7687] block truncate">
                                   DNI: {item.dni}
                                 </span>
                               </div>
@@ -1046,16 +1039,16 @@ export default function ClassGradesClosingTab({
                             const scoreNum = hasGrade ? parseFloat(g.score) : null;
 
                             return (
-                              <td key={c.id} className="py-3 px-3 text-center border-l border-slate-100">
+                              <td key={c.id} className="py-3 px-3 text-center border-l border-[#E2DEC9]/70">
                                 {hasGrade ? (
                                   <div className="inline-flex items-center justify-center relative">
                                     <span
-                                      className={`font-['Outfit'] font-black text-xs px-2.5 py-0.5 rounded-lg border ${
+                                      className={`font-mono font-bold tabular-nums text-xs px-2.5 py-0.5 rounded-lg border ${
                                         scoreNum >= 7
-                                          ? "bg-emerald-50 text-emerald-800 border-emerald-200/80"
+                                          ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
                                           : scoreNum >= 4
-                                          ? "bg-amber-50 text-amber-900 border-amber-200/80"
-                                          : "bg-rose-50 text-rose-800 border-rose-200/80"
+                                          ? "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]"
+                                          : "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
                                       }`}
                                       title={g.comment ? `Nota: ${g.score} | Comentario: ${g.comment}` : `Nota: ${g.score}`}
                                     >
@@ -1063,32 +1056,31 @@ export default function ClassGradesClosingTab({
                                     </span>
                                     {g.comment && (
                                       <span
-                                        className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-indigo-500"
+                                        className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#3730A3]"
                                         title={`Observación: ${g.comment}`}
                                       />
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="text-slate-300 font-bold">—</span>
+                                  <span className="text-[#D5D0BC] font-mono">—</span>
                                 )}
                               </td>
                             );
                           })}
 
                           {/* Summary Averages */}
-                          <td className="py-3 px-3 text-center border-l border-slate-200 bg-slate-50/50 font-['Outfit'] font-black text-xs text-slate-700">
+                          <td className="py-3 px-3 text-center border-l border-[#E2DEC9] bg-[#FBF9F5]/60 font-mono font-bold tabular-nums text-xs text-[#475063]">
                             {item.classAvg !== null ? item.classAvg.toFixed(1) : "—"}
                           </td>
-                          <td className="py-3 px-3 text-center border-l border-slate-200 bg-purple-50/30 font-['Outfit'] font-black text-xs text-purple-900">
+                          <td className="py-3 px-3 text-center border-l border-[#E2DEC9] bg-[#ECFDF5]/40 font-mono font-bold tabular-nums text-xs text-[#065F46]">
+                            {item.tpAvg !== null ? item.tpAvg.toFixed(1) : "—"}
+                          </td>
+                          <td className="py-3 px-3 text-center border-l border-[#E2DEC9] bg-[#FBF9F5]/60 font-mono font-bold tabular-nums text-xs text-[#3730A3]">
                             {item.examAvg !== null ? item.examAvg.toFixed(1) : "—"}
                           </td>
-                          <td className="py-3 px-3 text-center border-l border-slate-200 bg-indigo-50/40">
-                            <span className="font-['Outfit'] font-black text-xs text-indigo-900 bg-white px-2.5 py-1 rounded-xl border border-indigo-200/80 shadow-2xs">
-                              {item.matrixTotalAvg !== null
-                                ? item.matrixTotalAvg.toFixed(1)
-                                : item.finalAvg !== null
-                                ? item.finalAvg.toFixed(1)
-                                : "—"}
+                          <td className="py-3 px-3 text-center border-l border-[#E2DEC9] bg-[#EEF2FF]/45">
+                            <span className="font-mono font-bold tabular-nums text-xs text-[#3730A3] bg-white px-2.5 py-1 rounded-lg border border-[#C7D2FE]">
+                              {item.matrixTotalAvg !== null ? item.matrixTotalAvg.toFixed(1) : "—"}
                             </span>
                           </td>
                         </tr>
@@ -1104,23 +1096,23 @@ export default function ClassGradesClosingTab({
 
       {/* Detailed Student Breakdown Drawer/Modal */}
       {selectedStudentDetail && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-2xl w-full border border-slate-100 shadow-2xl p-6 sm:p-7 space-y-6 max-h-[90vh] overflow-y-auto">
+        <div className="modal-backdrop">
+          <div className="modal max-w-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-['Outfit'] font-black text-xl flex items-center justify-center shadow-lg shadow-indigo-600/20">
+                <div className="w-11 h-11 rounded-xl bg-[#14171F] text-white font-['Bricolage_Grotesque'] font-bold text-lg flex items-center justify-center">
                   {selectedStudentDetail.name[0]}
                 </div>
                 <div>
-                  <h3 className="text-xl font-['Outfit'] font-black text-slate-900">
+                  <h3 className="text-lg font-['Bricolage_Grotesque'] font-extrabold text-[#14171F]">
                     {selectedStudentDetail.name}
                   </h3>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="text-xs font-bold text-slate-500">
+                    <span className="text-xs font-mono text-[#6E7687]">
                       DNI: {selectedStudentDetail.dni}
                     </span>
-                    <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-lg border ${selectedStudentDetail.statusObj.colorClass}`}>
+                    <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-lg border ${selectedStudentDetail.statusObj.colorClass}`}>
                       {selectedStudentDetail.statusObj.label}
                     </span>
                   </div>
@@ -1129,54 +1121,88 @@ export default function ClassGradesClosingTab({
               <button
                 type="button"
                 onClick={() => setSelectedStudentDetail(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#6E7687] hover:text-[#14171F] hover:bg-[#EFECE4] cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Quick Metrics */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 text-center">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+              <div className="bg-[#F6F5F0] p-3.5 rounded-xl border border-[#E2DEC9] text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7687] block">
                   1º Cuatrimestre
                 </span>
-                <span className="text-lg font-['Outfit'] font-black text-slate-900">
+                <span className="text-lg font-mono font-bold tabular-nums text-[#14171F]">
                   {selectedStudentDetail.avg1 !== null ? selectedStudentDetail.avg1.toFixed(1) : "—"}
                 </span>
-                <span className="text-[10px] text-slate-500 block">
-                  {selectedStudentDetail.att1Pct}% asistencia
+                <span className="text-[10px] font-mono text-[#475063] block">
+                  {selectedStudentDetail.att1Pct}% asist.
                 </span>
               </div>
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 text-center">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+              <div className="bg-[#F6F5F0] p-3.5 rounded-xl border border-[#E2DEC9] text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7687] block">
                   2º Cuatrimestre
                 </span>
-                <span className="text-lg font-['Outfit'] font-black text-slate-900">
+                <span className="text-lg font-mono font-bold tabular-nums text-[#14171F]">
                   {selectedStudentDetail.avg2 !== null ? selectedStudentDetail.avg2.toFixed(1) : "—"}
                 </span>
-                <span className="text-[10px] text-slate-500 block">
-                  {selectedStudentDetail.att2Pct}% asistencia
+                <span className="text-[10px] font-mono text-[#475063] block">
+                  {selectedStudentDetail.att2Pct}% asist.
                 </span>
               </div>
-              <div className="bg-indigo-50/60 p-3.5 rounded-2xl border border-indigo-100 text-center">
-                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 block">
+              <div className="bg-[#EEF2FF] p-3.5 rounded-xl border border-[#C7D2FE] text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#3730A3] block">
                   Promedio Anual
                 </span>
-                <span className="text-lg font-['Outfit'] font-black text-indigo-900">
+                <span className="text-lg font-mono font-bold tabular-nums text-[#1E1B4B]">
                   {selectedStudentDetail.finalAvg !== null ? selectedStudentDetail.finalAvg.toFixed(1) : "—"}
                 </span>
-                <span className="text-[10px] text-indigo-600 block">
+                <span className="text-[10px] font-mono text-[#3730A3] block">
                   {selectedStudentDetail.finalAttPct}% asist. total
                 </span>
               </div>
             </div>
 
+            {/* Category Averages Breakdown (Clases / TPs / Exámenes) */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="bg-white p-3 rounded-xl border border-[#E2DEC9] text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7687] block">
+                  Prom. Clases
+                </span>
+                <span className="text-base font-mono font-bold tabular-nums text-[#14171F]">
+                  {selectedStudentDetail.annualBreakdown?.classAvg !== null && selectedStudentDetail.annualBreakdown?.classAvg !== undefined
+                    ? `${selectedStudentDetail.annualBreakdown.classAvg.toFixed(1)}/10`
+                    : "—"}
+                </span>
+              </div>
+              <div className="bg-[#ECFDF5]/60 p-3 rounded-xl border border-[#A7F3D0] text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#065F46] block">
+                  Prom. TPs
+                </span>
+                <span className="text-base font-mono font-bold tabular-nums text-[#065F46]">
+                  {selectedStudentDetail.annualBreakdown?.tpAvg !== null && selectedStudentDetail.annualBreakdown?.tpAvg !== undefined
+                    ? `${selectedStudentDetail.annualBreakdown.tpAvg.toFixed(1)}/10`
+                    : "—"}
+                </span>
+              </div>
+              <div className="bg-[#EEF2FF]/60 p-3 rounded-xl border border-[#C7D2FE] text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#3730A3] block">
+                  Prom. Exámenes
+                </span>
+                <span className="text-base font-mono font-bold tabular-nums text-[#3730A3]">
+                  {selectedStudentDetail.annualBreakdown?.examAvg !== null && selectedStudentDetail.annualBreakdown?.examAvg !== undefined
+                    ? `${selectedStudentDetail.annualBreakdown.examAvg.toFixed(1)}/10`
+                    : "—"}
+                </span>
+              </div>
+            </div>
+
             {/* Qualitative Feedback Generator Preview */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-50 to-indigo-50 border border-violet-200/80 space-y-2">
+            <div className="p-4 rounded-xl bg-[#FBF9F5] border border-[#E2DEC9] space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-violet-900 flex items-center gap-1.5 uppercase tracking-wider">
-                  <Sparkles className="w-4 h-4 text-violet-600" />
+                <span className="text-xs font-bold text-[#3730A3] flex items-center gap-1.5 uppercase tracking-wider">
+                  <Sparkles className="w-4 h-4" />
                   Devolución Pedagógica Sintetizada
                 </span>
                 <button
@@ -1193,12 +1219,12 @@ export default function ClassGradesClosingTab({
                     });
                     alert(feedback);
                   }}
-                  className="text-[11px] font-bold text-violet-700 hover:text-violet-900 underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#3730A3] hover:underline cursor-pointer"
                 >
                   Ver texto completo
                 </button>
               </div>
-              <p className="text-xs text-slate-700 italic leading-relaxed">
+              <p className="text-xs text-[#475063] italic leading-relaxed">
                 "{generatePedagogicalFeedback({
                   studentName: selectedStudentDetail.name,
                   criteriaScores: criteria.map(c => ({
@@ -1212,12 +1238,12 @@ export default function ClassGradesClosingTab({
             </div>
 
             {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2DEC9]">
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setSelectedStudentDetail(null)}
-                className="rounded-xl h-10 px-4 text-xs font-bold text-slate-500"
+                className="rounded-xl h-10 px-4 text-xs font-semibold text-[#475063]"
               >
                 Cerrar
               </Button>
@@ -1227,7 +1253,7 @@ export default function ClassGradesClosingTab({
                   setActiveReportStudent(selectedStudentDetail.student);
                   setSelectedStudentDetail(null);
                 }}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-10 px-5 text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-md shadow-indigo-600/20"
+                className="bg-[#3730A3] hover:bg-[#2A2380] text-white rounded-xl h-10 px-5 text-xs font-semibold tracking-wide flex items-center gap-2 cursor-pointer shadow-[0_1px_2px_rgba(55,48,163,0.2)]"
               >
                 <FileText className="w-4 h-4" />
                 <span>Abrir Boletín e Informe</span>

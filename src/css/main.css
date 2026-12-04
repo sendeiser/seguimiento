@@ -1,8 +1,8 @@
-/* ===================================
-   NOTYX EDU - Glassmorphism Design System
-   =================================== */
+/* ==========================================================
+   NOTYX EDU - Consola Académica Editorial & Táctil
+   ========================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=DM+Sans:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..700&family=JetBrains+Mono:wght@500..700&family=Nunito:wght@600..800&display=swap');
 
 @import "tailwindcss";
 
@@ -22,89 +22,107 @@
   --color-warning: hsl(var(--color-warning));
   --color-error: hsl(var(--color-error));
   --color-info: hsl(var(--color-info));
-  --color-dark-panel: hsl(220 25% 6%);
+  --color-dark-panel: #14171F;
 
-  --radius-md: 1rem;
-  --radius-lg: 1.5rem;
-  --radius-xl: 2rem;
-  --radius-2xl: 3rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
 }
 
 @import "./components/_buttons.css";
 @import "./components/_cards.css";
 @import "./components/_inputs.css";
 @import "./components/_navigation.css";
+@import "./components/_modals.css";
 @import "./components/_gamification.css";
 @import "./utilities/_animations.css";
 
-html { font-family: 'DM Sans', sans-serif; }
-h1, h2, h3, h4, h5, h6 { font-family: 'Outfit', sans-serif; }
+html {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  scroll-behavior: smooth;
+  background-color: #F6F5F0;
+  color: #14171F;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+}
+
 .font-nunito { font-family: 'Nunito', sans-serif; }
+.font-editorial { font-family: 'Bricolage Grotesque', sans-serif; }
+.font-data { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: hsl(var(--color-text-muted) / 0.25); border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: hsl(var(--color-text-muted) / 0.4); }
+/* Technical warm scrollbars */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #EFECE4; }
+::-webkit-scrollbar-thumb { background: #C8C2AD; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #9B947E; }
 
-/* Text balance for headings */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Text wrapping */
 .text-balance { text-wrap: balance; }
 .text-pretty { text-wrap: pretty; }
 
-/* Apple Optical Typography & Smoothing */
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
+
 .apple-title {
   letter-spacing: -0.025em;
 }
+
+/* Tactile Paper Surface & Subtle Frosted Bar */
 .apple-glass {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(25px) saturate(190%);
-  -webkit-backdrop-filter: blur(25px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-}
-.dark .apple-glass {
-  background: rgba(20, 20, 26, 0.78);
-  backdrop-filter: blur(25px) saturate(190%);
-  -webkit-backdrop-filter: blur(25px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(251, 249, 245, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid #E2DEC9;
 }
 
-/* Safe area for mobile */
+/* Editorial Ledger Surface */
+.ledger-surface {
+  background-color: #EFECE4;
+  border: 1px solid #E2DEC9;
+  border-radius: 12px;
+}
+
+/* Subtle Technical Graph Background (use only in terminal/auth or canvas backdrops) */
+.technical-grid-bg {
+  background-color: #F6F5F0;
+  background-image:
+    linear-gradient(to right, rgba(20, 23, 31, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 23, 31, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Smooth scrolling */
-html { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-}
-
-/* Layout & Positioning Defense Utilities */
 .min-w-0-flex { min-width: 0; }
 .min-h-0-flex { min-height: 0; }
 
-/* Dynamic viewport height fallback */
 .h-dvh { height: 100dvh; }
 .min-h-dvh { min-height: 100dvh; }
 
-/* Container Queries Support */
 .container-inline { container-type: inline-size; }
-
-/* Stacking context isolation */
 .isolate-layer { isolation: isolate; }
 
-/* Touch target sizing */
 @media (pointer: coarse) {
   .touch-target {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 40px;
+    min-height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
 }
-

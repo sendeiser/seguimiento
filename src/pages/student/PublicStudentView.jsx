@@ -22,6 +22,15 @@ import PokedexTab from "../../components/pokemon/PokedexTab";
 import { ShopCard } from "../../components/shop/ShopCards";
 import { RewardIcon } from "../../lib/skinThemes";
 import ArenaHub from "../../components/arena/ArenaHub";
+import {
+  fetchClassBazarSettings,
+  resolveClassBazarCatalog,
+  calculateClassSpentCoins,
+} from "../../lib/classStoreSettings";
+import {
+  calculateCategoryAverages,
+  formatAverageScore,
+} from "../../lib/gradeCalculations";
 
 export default function PublicStudentView() {
   const { token } = useParams();
@@ -44,6 +53,7 @@ export default function PublicStudentView() {
 
   const [classmates, setClassmates] = useState([]);
   const [minigameBonusCoins, setMinigameBonusCoins] = useState(0);
+  const [bazarSettings, setBazarSettings] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -51,9 +61,19 @@ export default function PublicStudentView() {
     return () => clearInterval(interval);
   }, [token]);
 
-  const spentOnRewards = data?.purchases?.filter(p => p.status !== 'cancelled').reduce((sum, p) => sum + (p.cost_coins || 0), 0) || 0;
-  const spentOnPokemon = data?.pokemon?.reduce((sum, p) => sum + (p.cost_coins || 0), 0) || 0;
-  const spentCoins = spentOnRewards + spentOnPokemon;
+  const resolvedBazarCatalog = data
+    ? resolveClassBazarCatalog(data.rewards || [], data.class_id, bazarSettings)
+    : null;
+  const spentBreakdown = data
+    ? calculateClassSpentCoins(
+        data.purchases || [],
+        data.pokemon || [],
+        resolvedBazarCatalog?.effectiveRewardById || {},
+        data.cs_id,
+        data.class_id
+      )
+    : { totalSpentCoins: 0 };
+  const spentCoins = spentBreakdown.totalSpentCoins;
   const gami = data?.sessions ? calculateGamification(data.sessions, null, null, spentCoins, data.class_max_xp) : null;
   const totalNotyxCoins = Math.max(0, (gami?.notyxCoins || 0) + minigameBonusCoins);
 
@@ -63,6 +83,11 @@ export default function PublicStudentView() {
       setError(rpcError?.message || result?.error || "Link inválido.");
       setLoading(false);
       return;
+    }
+
+    if (result.class_id) {
+      const classBazar = await fetchClassBazarSettings(supabase, result.class_id);
+      setBazarSettings(classBazar);
     }
 
     setData(result);
@@ -87,7 +112,7 @@ export default function PublicStudentView() {
   };
 
   const handlePurchase = (reward) => {
-    if (gami.notyxCoins < reward.cost_coins) return;
+    if (totalNotyxCoins < reward.cost_coins) return;
     setSelectedReward(reward);
     setDniInput("");
     setDniError("");
@@ -95,7 +120,7 @@ export default function PublicStudentView() {
   };
 
   const handlePokemonPurchase = (pokemon) => {
-    if (gami.notyxCoins < pokemon.cost_coins) return;
+    if (totalNotyxCoins < pokemon.cost_coins) return;
     setSelectedReward({ ...pokemon, isPokemon: true });
     setDniInput("");
     setDniError("");
@@ -197,30 +222,33 @@ export default function PublicStudentView() {
     </div>
   );
 
-  if (loading || !data) return <div className="flex min-h-screen items-center justify-center bg-slate-50 font-black">Cargando...</div>;
+  if (loading || !data) return <div className="flex min-h-screen items-center justify-center bg-[#F6F5F0] font-['Bricolage_Grotesque'] font-bold text-[#14171F]">Cargando...</div>;
 
-  const totalScore = data?.sessions?.reduce((acc, session) => acc + (session.criteria || []).reduce((a, c) => a + (c.score ?? 0), 0), 0);
-  const maxTotal = data?.sessions?.reduce((acc, session) => acc + (session.criteria || []).reduce((a, c) => a + (c.max_score ?? 0), 0), 0);
-  const overallPct = maxTotal > 0 ? totalScore / maxTotal : 0;
+  const allStudentCriteria = (data?.sessions || []).flatMap((s) => s.criteria || []);
+  const gradeAvgs = calculateCategoryAverages(allStudentCriteria, (c) => c.score);
+  const overallPct = gradeAvgs.overallPct !== null ? gradeAvgs.overallPct / 100 : 0;
 
   const hasPhotoPower = data?.purchases?.some(p => {
-    const reward = data?.rewards?.find(r => r.id === p.reward_id);
+    const reward = resolvedBazarCatalog?.effectiveRewardById?.[p.reward_id] || data?.rewards?.find(r => r.id === p.reward_id);
     return reward?.metadata?.type === 'custom_avatar';
   });
 
-  const cosmetics = data?.rewards?.filter(r => r.category === 'cosmetic') || [];
-  const powerups = data?.rewards?.filter(r => r.category === 'powerup') || [];
-  const classRewards = data?.rewards?.filter(r => r.category === 'item' || r.category === 'game_pass') || [];
+  const cosmetics = resolvedBazarCatalog?.activeSkins || [];
+  const powerups = resolvedBazarCatalog?.activePowerups || [];
+  const classRewards = resolvedBazarCatalog?.classItems || [];
 
   const currentEquippedSkin = (() => {
     const equipped = data?.purchases?.find(p => p.status === 'equipped');
     if (!equipped) return null;
-    return data?.rewards?.find(r => r.id === equipped.reward_id)?.name;
+    return (
+      resolvedBazarCatalog?.effectiveRewardById?.[equipped.reward_id]?.name ||
+      data?.rewards?.find(r => r.id === equipped.reward_id)?.name
+    );
   })();
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-20">
-      <header className="sticky top-0 bg-white/95 backdrop-blur-2xl border-b border-slate-200/80 z-50 shadow-xs">
+    <div className="min-h-screen bg-[#F6F5F0] text-[#14171F] pb-20">
+      <header className="sticky top-0 bg-[#FBF9F5]/95 backdrop-blur-md border-b border-[#E2DEC9] z-50">
         <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-2.5">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-3">
             {/* Left: Back button + Student Info */}
@@ -228,33 +256,33 @@ export default function PublicStudentView() {
                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                  <button
                    onClick={() => navigate(-1)}
-                   className="p-1.5 sm:p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0 active:scale-95 transition-all cursor-pointer"
+                   className="p-1.5 sm:p-2 rounded-xl bg-white hover:bg-[#EFECE4] text-[#14171F] border border-[#E2DEC9] shrink-0 active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
                    title="Volver"
                  >
                    <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
                  </button>
                  <div className="min-w-0">
-                     <h1 className="font-extrabold text-sm sm:text-base md:text-lg tracking-tight text-slate-900 truncate leading-tight">{data.class_name}</h1>
-                     <p className="text-[11px] sm:text-xs font-semibold text-slate-400 truncate leading-none mt-0.5">{data.student_name}</p>
+                     <h1 className="font-['Bricolage_Grotesque'] font-extrabold text-sm sm:text-base md:text-lg tracking-tight text-[#14171F] truncate leading-tight">{data.class_name}</h1>
+                     <p className="text-[11px] sm:text-xs font-medium text-[#6E7687] truncate leading-none mt-0.5">{data.student_name}</p>
                  </div>
                </div>
                
                {/* Mobile Coins Badge */}
-               <div className="flex md:hidden items-center gap-1.5 bg-amber-50/80 border border-amber-200/70 px-2.5 py-1 rounded-xl shadow-2xs shrink-0">
-                  <CoinsIcon className="w-3.5 h-3.5 text-amber-500" />
-                  <span className="text-xs font-bold text-amber-800 leading-none">{totalNotyxCoins}</span>
+               <div className="flex md:hidden items-center gap-1.5 bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-1 rounded-xl shrink-0">
+                  <CoinsIcon className="w-3.5 h-3.5 text-[#D97706]" />
+                  <span className="text-xs font-mono font-bold tabular-nums text-[#92400E] leading-none">{totalNotyxCoins}</span>
                </div>
             </div>
             
-            {/* Center: Navigation Tabs - Apple Compact Segmented Control */}
+            {/* Center: Navigation Tabs */}
             <div className="flex items-center justify-center">
-              <div className="grid grid-cols-3 sm:flex items-center bg-slate-100/90 p-0.5 sm:p-1 rounded-xl border border-slate-200/80 shadow-2xs w-full sm:w-auto">
+              <div className="grid grid-cols-3 sm:flex items-center bg-[#EFECE4] p-0.5 sm:p-1 rounded-xl border border-[#E2DEC9] w-full sm:w-auto gap-0.5">
                  <button
                    onClick={() => setActiveTab("progress")}
-                   className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                   className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color] duration-150 cursor-pointer ${
                      activeTab === 'progress' 
-                       ? 'bg-white text-blue-600 shadow-xs' 
-                       : 'text-slate-500 hover:text-slate-800'
+                       ? 'bg-[#14171F] text-white' 
+                       : 'text-[#475063] hover:text-[#14171F]'
                    }`}
                  >
                    <TrendingUp className="w-3.5 h-3.5 shrink-0" />
@@ -262,10 +290,10 @@ export default function PublicStudentView() {
                  </button>
                  <button
                    onClick={() => setActiveTab("shop")}
-                   className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                   className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color] duration-150 cursor-pointer ${
                      activeTab === 'shop' 
-                       ? 'bg-white text-orange-600 shadow-xs' 
-                       : 'text-slate-500 hover:text-slate-800'
+                       ? 'bg-[#14171F] text-white' 
+                       : 'text-[#475063] hover:text-[#14171F]'
                    }`}
                  >
                    <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
@@ -273,10 +301,10 @@ export default function PublicStudentView() {
                  </button>
                  <button
                    onClick={() => setActiveTab("games")}
-                   className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                   className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-lg text-xs font-semibold transition-[background-color,color] duration-150 cursor-pointer ${
                      activeTab === 'games' 
-                       ? 'bg-white text-indigo-600 shadow-xs' 
-                       : 'text-slate-500 hover:text-slate-800'
+                       ? 'bg-[#14171F] text-white' 
+                       : 'text-[#475063] hover:text-[#14171F]'
                    }`}
                  >
                    <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
@@ -286,18 +314,18 @@ export default function PublicStudentView() {
             </div>
 
             {/* Desktop Coins Badge */}
-            <div className="hidden md:flex items-center gap-1.5 bg-amber-50/80 border border-amber-200/70 px-3 py-1.5 rounded-xl shadow-2xs shrink-0">
-               <CoinsIcon className="w-4 h-4 text-amber-500" />
-               <span className="text-sm font-bold text-amber-800 leading-none">{totalNotyxCoins}</span>
+            <div className="hidden md:flex items-center gap-1.5 bg-[#FFFBEB] border border-[#FDE68A] px-3 py-1.5 rounded-xl shrink-0">
+               <CoinsIcon className="w-4 h-4 text-[#D97706]" />
+               <span className="text-sm font-mono font-bold tabular-nums text-[#92400E] leading-none">{totalNotyxCoins}</span>
             </div>
           </div>
         </div>
       </header>
 
-      <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-5 sm:space-y-6">
+      <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {activeTab === "progress" && (
           <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-500">
-            <div className="apple-card rounded-2xl p-4 sm:p-6 overflow-hidden relative flex flex-col md:flex-row items-center gap-5 sm:gap-8 border border-slate-200/80 shadow-xs">
+            <div className="bg-white rounded-2xl p-5 sm:p-6 overflow-hidden relative flex flex-col md:flex-row items-center gap-6 sm:gap-8 border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)]">
                <div className="w-[220px] sm:w-[240px] shrink-0 relative group">
                   <StudentCard 
                     student={{
@@ -311,31 +339,31 @@ export default function PublicStudentView() {
                   {hasPhotoPower && (
                     <button 
                       onClick={() => fileInputRef.current.click()}
-                      className="absolute bottom-4 right-4 bg-white p-2.5 rounded-xl shadow-md border border-slate-200/80 hover:scale-105 active:scale-95 transition-all z-50 text-blue-600"
+                      className="absolute bottom-4 right-4 bg-white p-2 rounded-xl border border-[#D5D0BC] hover:bg-[#FBF9F5] active:scale-95 transition-[background-color,transform] duration-150 z-50 text-[#3730A3] cursor-pointer"
                     >
                       <Camera className="w-4 h-4" />
                       <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={handleFileUpload} />
                     </button>
                   )}
                </div>
-               <div className="flex-1 w-full space-y-3.5 sm:space-y-4">
+               <div className="flex-1 w-full space-y-4">
                   <div className="space-y-1 text-center md:text-left">
-                     <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-tight">Mi Perfil Notyx</h2>
-                     <p className="text-slate-400 font-medium text-xs sm:text-sm">Tu rango actual es <span className="text-blue-600 font-semibold">{gami?.rank?.name || 'Hierro'}</span></p>
+                     <h2 className="text-xl sm:text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight leading-tight">Mi Perfil Notyx</h2>
+                     <p className="text-[#475063] font-medium text-xs sm:text-sm">Tu rango actual es <span className="text-[#3730A3] font-bold">{gami?.rank?.name || 'Hierro'}</span></p>
                   </div>
                   
                   {hasPhotoPower && !data.avatar_url && (
-                    <div className="bg-blue-50/80 border border-blue-200/60 p-3 rounded-xl flex items-center gap-3 animate-in slide-in-from-left duration-300">
-                      <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center shadow-xs shrink-0">
-                        <Camera className="w-4 h-4 text-blue-500" />
+                    <div className="bg-[#EEF2FF] border border-[#C7D2FE] p-3 rounded-xl flex items-center gap-3">
+                      <div className="w-8 h-8 bg-white border border-[#C7D2FE] rounded-lg flex items-center justify-center shrink-0">
+                        <Camera className="w-4 h-4 text-[#3730A3]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-blue-700 leading-none">¡Poder Desbloqueado!</p>
-                        <p className="text-xs font-normal text-slate-600 truncate mt-0.5">Sube tu foto personalizada</p>
+                        <p className="text-xs font-bold text-[#1E1B4B] leading-none">Poder Desbloqueado</p>
+                        <p className="text-xs font-normal text-[#475063] truncate mt-0.5">Sube tu foto personalizada</p>
                       </div>
                       <button 
                         onClick={() => fileInputRef.current.click()}
-                        className="bg-blue-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold active:scale-95 transition-transform"
+                        className="bg-[#3730A3] hover:bg-[#2A2380] text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                       >
                         Subir
                       </button>
@@ -343,24 +371,52 @@ export default function PublicStudentView() {
                   )}
 
                   <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                    <div className="apple-card p-3.5 sm:p-4 rounded-xl border border-slate-200/70 shadow-2xs">
-                      <span className="text-[11px] sm:text-xs font-semibold text-slate-400 block mb-0.5">Puntos XP</span>
-                      <span className="text-xl sm:text-2xl font-extrabold text-blue-600 tracking-tight">{gami.currentXP}</span>
+                    <div className="bg-[#F6F5F0] p-3.5 sm:p-4 rounded-xl border border-[#E2DEC9]">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#6E7687] block mb-0.5">Puntos XP</span>
+                      <span className="text-xl sm:text-2xl font-mono font-bold tabular-nums text-[#3730A3] tracking-tight">{gami.currentXP}</span>
                     </div>
-                    <div className="apple-card p-3.5 sm:p-4 rounded-xl border border-slate-200/70 shadow-2xs">
-                      <span className="text-[11px] sm:text-xs font-semibold text-slate-400 block mb-0.5">Vitalidad</span>
+                    <div className="bg-[#F6F5F0] p-3.5 sm:p-4 rounded-xl border border-[#E2DEC9]">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#6E7687] block mb-0.5">Vitalidad</span>
                       <div className="flex items-center gap-2">
-                         <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 fill-rose-500" />
-                         <span className="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-tight">{gami.hp}</span>
+                         <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-[#DC2626] fill-[#DC2626]" />
+                         <span className="text-xl sm:text-2xl font-mono font-bold tabular-nums text-[#14171F] tracking-tight">{gami.hp}</span>
                       </div>
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <div className="flex justify-between text-xs font-medium text-slate-500 px-1">
+                    <div className="flex justify-between text-xs font-mono font-semibold text-[#475063] px-0.5 tabular-nums">
                       <span>Nivel {gami.currentLevel}</span>
                       <span>{gami.currentLevelXP} / {gami.nextLevelXP} XP</span>
                     </div>
-                    <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60"><div className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-700" style={{ width: `${(gami.currentLevelXP / gami.nextLevelXP) * 100}%` }} /></div>
+                    <div className="xp-bar h-2.5"><div className="xp-bar-fill transition-[width] duration-700" style={{ width: `${(gami.currentLevelXP / gami.nextLevelXP) * 100}%` }} /></div>
+                  </div>
+
+                  {/* 3 Independent Category Averages + General Average */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+                    <div className="bg-[#F6F5F0] p-3 rounded-xl border border-[#E2DEC9]">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E7687] block mb-0.5">Prom. Clases</span>
+                      <span className="text-base sm:text-lg font-mono font-bold tabular-nums text-[#14171F]">
+                        {gradeAvgs.classAvg !== null ? `${formatAverageScore(gradeAvgs.classAvg)}/10` : "—"}
+                      </span>
+                    </div>
+                    <div className="bg-[#ECFDF5]/60 p-3 rounded-xl border border-[#A7F3D0]">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#065F46] block mb-0.5">Prom. TPs</span>
+                      <span className="text-base sm:text-lg font-mono font-bold tabular-nums text-[#065F46]">
+                        {gradeAvgs.tpAvg !== null ? `${formatAverageScore(gradeAvgs.tpAvg)}/10` : "—"}
+                      </span>
+                    </div>
+                    <div className="bg-[#EEF2FF]/60 p-3 rounded-xl border border-[#C7D2FE]">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#3730A3] block mb-0.5">Prom. Exámenes</span>
+                      <span className="text-base sm:text-lg font-mono font-bold tabular-nums text-[#3730A3]">
+                        {gradeAvgs.examAvg !== null ? `${formatAverageScore(gradeAvgs.examAvg)}/10` : "—"}
+                      </span>
+                    </div>
+                    <div className="bg-[#EEF2FF] p-3 rounded-xl border border-[#C7D2FE]">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#1E1B4B] block mb-0.5">Prom. General</span>
+                      <span className="text-base sm:text-lg font-mono font-bold tabular-nums text-[#1E1B4B]">
+                        {gradeAvgs.overallAvg !== null ? `${formatAverageScore(gradeAvgs.overallAvg)}/10` : "—"}
+                      </span>
+                    </div>
                   </div>
                </div>
             </div>
@@ -369,10 +425,10 @@ export default function PublicStudentView() {
             <div className="space-y-3 sm:space-y-4">
                <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2.5">
-                     <div className="bg-amber-100 p-1.5 sm:p-2 rounded-xl"><Award className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" /></div>
-                     <h3 className="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">Mis Logros</h3>
+                     <div className="bg-[#FFFBEB] border border-[#FDE68A] p-1.5 rounded-lg"><Award className="w-4 h-4 sm:w-5 sm:h-5 text-[#D97706]" /></div>
+                     <h3 className="text-lg sm:text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">Mis Logros</h3>
                   </div>
-                  <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  <span className="text-[11px] font-mono font-bold text-[#6E7687] uppercase tracking-wider tabular-nums">
                      {gami?.unlockedBadges?.filter(b => b.unlocked).length || 0} / {Object.keys(BADGE_DEFS).length} Desbloqueados
                   </span>
                </div>
@@ -385,26 +441,26 @@ export default function PublicStudentView() {
                     return (
                       <div 
                         key={key}
-                        className={`relative p-3.5 sm:p-4 rounded-2xl border transition-all duration-300 ${
+                        className={`relative p-3.5 sm:p-4 rounded-xl border transition-[opacity,border-color] duration-200 ${
                           isUnlocked 
-                            ? 'bg-gradient-to-br from-amber-50 to-yellow-100/80 border-amber-300 shadow-sm shadow-amber-500/10' 
-                            : 'bg-white/80 border-slate-200/80 opacity-60'
+                            ? 'bg-[#FFFBEB] border-[#FDE68A]' 
+                            : 'bg-white border-[#E2DEC9] opacity-55'
                         }`}
                       >
-                        <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center mb-2.5 ${
-                          isUnlocked ? 'bg-amber-500 text-white' : 'bg-slate-200 text-white'
+                        <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center mb-2.5 ${
+                          isUnlocked ? 'bg-[#D97706] text-white' : 'bg-[#EFECE4] text-[#9CA3AF]'
                         }`}>
                           {isUnlocked ? <BadgeIcon className="w-5 h-5" /> : <Lock className="w-4 h-4" />}
                         </div>
-                        <h4 className={`font-extrabold text-xs sm:text-sm mb-0.5 leading-snug ${isUnlocked ? 'text-amber-900' : 'text-slate-500'}`}>
+                        <h4 className={`font-['Bricolage_Grotesque'] font-bold text-xs sm:text-sm mb-0.5 leading-snug ${isUnlocked ? 'text-[#92400E]' : 'text-[#475063]'}`}>
                           {badge.label}
                         </h4>
-                        <p className={`text-[10px] font-medium leading-tight ${isUnlocked ? 'text-amber-700' : 'text-slate-400'}`}>
+                        <p className={`text-[10px] font-medium leading-tight ${isUnlocked ? 'text-[#B45309]' : 'text-[#6E7687]'}`}>
                           {badge.req}
                         </p>
                         {isUnlocked && (
                           <div className="absolute top-2.5 right-2.5">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                            <CheckCircle2 className="w-4 h-4 text-[#059669]" />
                           </div>
                         )}
                       </div>
@@ -417,51 +473,51 @@ export default function PublicStudentView() {
             <div className="space-y-3 sm:space-y-4">
                <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2.5">
-                     <div className="bg-blue-100 p-1.5 sm:p-2 rounded-xl"><History className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" /></div>
-                     <h3 className="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">Historial de Clases</h3>
+                     <div className="bg-[#EEF2FF] border border-[#C7D2FE] p-1.5 rounded-lg"><History className="w-4 h-4 sm:w-5 sm:h-5 text-[#3730A3]" /></div>
+                     <h3 className="text-lg sm:text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">Historial de Clases</h3>
                   </div>
-                  <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">{data.sessions?.length || 0} Sesiones</span>
+                  <span className="text-[11px] font-mono font-bold text-[#6E7687] uppercase tracking-wider tabular-nums">{data.sessions?.length || 0} Sesiones</span>
                </div>
                
-               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-                  <div className="overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
+               <div className="bg-white rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] overflow-hidden">
+                  <div className="overflow-x-auto no-scrollbar">
                      <table className="w-full text-sm border-collapse min-w-[500px] md:min-w-full">
                         <thead>
-                           <tr className="border-b border-slate-200/80 bg-slate-50/50">
-                              <th className="px-3 sm:px-5 py-2.5 sm:py-3 text-left text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider">Fecha</th>
-                              <th className="px-3 sm:px-5 py-2.5 sm:py-3 text-left text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider">Asistencia</th>
-                              <th className="px-3 sm:px-5 py-2.5 sm:py-3 text-left text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider">Rendimiento</th>
-                              <th className="px-3 sm:px-5 py-2.5 sm:py-3 text-right text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-wider">Puntaje</th>
+                           <tr className="border-b border-[#E2DEC9] bg-[#FBF9F5]">
+                              <th className="px-4 sm:px-5 py-3 text-left text-[10px] font-bold text-[#6E7687] uppercase tracking-wider">Fecha</th>
+                              <th className="px-4 sm:px-5 py-3 text-left text-[10px] font-bold text-[#6E7687] uppercase tracking-wider">Asistencia</th>
+                              <th className="px-4 sm:px-5 py-3 text-left text-[10px] font-bold text-[#6E7687] uppercase tracking-wider">Rendimiento</th>
+                              <th className="px-4 sm:px-5 py-3 text-right text-[10px] font-bold text-[#6E7687] uppercase tracking-wider">Puntaje</th>
                            </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
-                           {data.sessions?.map((session, idx) => {
+                        <tbody className="divide-y divide-[#E2DEC9]/70">
+                           {data.sessions?.map((session) => {
                               const sessTotal = session.criteria?.reduce((sum, c) => sum + (c.score || 0), 0) || 0;
                               const sessMax = session.criteria?.reduce((sum, c) => sum + (c.max_score || 0), 0) || 0;
                               const sessPct = sessMax > 0 ? (sessTotal / sessMax) * 100 : 0;
                               
                               return (
-                                 <tr key={session.id} className="hover:bg-slate-50/60 transition-colors">
-                                    <td className="px-3 sm:px-5 py-2.5 sm:py-3">
-                                       <span className="text-xs sm:text-sm font-bold text-slate-700">{format(new Date(session.date + "T12:00:00"), "d 'de' MMMM", { locale: es })}</span>
+                                 <tr key={session.id} className="hover:bg-[#FBF9F5] transition-colors">
+                                    <td className="px-4 sm:px-5 py-3">
+                                       <span className="text-xs sm:text-sm font-semibold text-[#14171F]">{format(new Date(session.date + "T12:00:00"), "d 'de' MMMM", { locale: es })}</span>
                                     </td>
-                                    <td className="px-3 sm:px-5 py-2.5 sm:py-3">
+                                    <td className="px-4 sm:px-5 py-3">
                                        {session.attendance ? (
-                                          <span className="bg-emerald-50 border border-emerald-200/70 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Presente</span>
+                                          <span className="bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase">Presente</span>
                                        ) : (
-                                          <span className="bg-rose-50 border border-rose-200/70 text-rose-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Ausente</span>
+                                          <span className="bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase">Ausente</span>
                                        )}
                                     </td>
-                                    <td className="px-3 sm:px-5 py-2.5 sm:py-3">
+                                    <td className="px-4 sm:px-5 py-3">
                                        <div className="flex items-center gap-2 sm:gap-3">
-                                          <div className="flex-1 h-1.5 w-16 sm:w-20 bg-slate-100 rounded-full overflow-hidden">
-                                             <div className={`h-full rounded-full ${sessPct >= 80 ? 'bg-emerald-500' : sessPct >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${sessPct}%` }} />
+                                          <div className="flex-1 h-1.5 w-16 sm:w-20 bg-[#EFECE4] rounded-full overflow-hidden">
+                                             <div className={`h-full rounded-full ${sessPct >= 80 ? 'bg-[#059669]' : sessPct >= 60 ? 'bg-[#D97706]' : 'bg-[#DC2626]'}`} style={{ width: `${sessPct}%` }} />
                                           </div>
-                                          <span className="text-[11px] font-bold text-slate-500">{Math.round(sessPct)}%</span>
+                                          <span className="text-[11px] font-mono font-bold tabular-nums text-[#475063]">{Math.round(sessPct)}%</span>
                                        </div>
                                     </td>
-                                    <td className="px-3 sm:px-5 py-2.5 sm:py-3 text-right">
-                                       <span className="text-xs sm:text-sm font-extrabold text-slate-800">{sessTotal} / {sessMax}</span>
+                                    <td className="px-4 sm:px-5 py-3 text-right">
+                                       <span className="text-xs sm:text-sm font-mono font-bold tabular-nums text-[#14171F]">{sessTotal} / {sessMax}</span>
                                     </td>
                                  </tr>
                               );
@@ -477,9 +533,9 @@ export default function PublicStudentView() {
         {activeTab === "shop" && (
           <div className="space-y-4 sm:space-y-5 animate-in slide-up duration-300">
              {/* Unified Bazar Control Bar */}
-             <div className="bg-white/95 backdrop-blur-md p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2">
+             <div className="bg-white p-2 sm:px-3 sm:py-2 rounded-xl border border-[#E2DEC9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
                 {/* Left: Sub-tabs (Premios / Pokémon / Pokedex) */}
-                <div className="flex items-center justify-center bg-slate-100/90 p-0.5 rounded-lg border border-slate-200/80 shadow-2xs">
+                <div className="flex items-center justify-center bg-[#EFECE4] p-0.5 rounded-lg border border-[#E2DEC9] gap-0.5">
                    {[
                       { id: 'rewards', label: 'Premios', icon: <Trophy className="w-3.5 h-3.5" /> },
                       { id: 'pokemon', label: 'Tienda Pokémon', icon: <Sparkles className="w-3.5 h-3.5" /> },
@@ -488,10 +544,10 @@ export default function PublicStudentView() {
                       <button
                          key={tab.id}
                          onClick={() => setActiveShopTab(tab.id)}
-                         className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-md font-bold text-xs transition-all cursor-pointer ${
+                         className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-md font-semibold text-xs transition-colors cursor-pointer ${
                             activeShopTab === tab.id 
-                               ? 'bg-orange-500 text-white shadow-xs' 
-                               : 'text-slate-500 hover:text-slate-800'
+                               ? 'bg-[#14171F] text-white' 
+                               : 'text-[#475063] hover:text-[#14171F]'
                          }`}
                       >
                          {tab.icon}
@@ -502,8 +558,8 @@ export default function PublicStudentView() {
 
                 {/* Right (when in rewards): Category filter pills */}
                 {activeShopTab === "rewards" && (
-                   <div className="flex items-center justify-center sm:justify-end gap-1 overflow-x-auto no-scrollbar pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-0.5 shrink-0">Filtrar:</span>
+                   <div className="flex items-center justify-center sm:justify-end gap-1 overflow-x-auto no-scrollbar pt-1 sm:pt-0 border-t sm:border-t-0 border-[#E2DEC9]">
+                      <span className="text-[10px] font-bold text-[#6E7687] uppercase tracking-wider mr-0.5 shrink-0">Filtrar:</span>
                       {[
                          { id: 'all', label: 'Todo', icon: <ShoppingBag className="w-3 h-3" /> },
                          { id: 'skins', label: 'Skins', icon: <Sparkles className="w-3 h-3" /> },
@@ -513,10 +569,10 @@ export default function PublicStudentView() {
                          <button
                             key={cat.id}
                             onClick={() => setRewardCategory(cat.id)}
-                            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-md font-bold text-xs transition-all cursor-pointer shrink-0 ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold text-xs transition-colors cursor-pointer shrink-0 border ${
                                rewardCategory === cat.id 
-                                  ? 'bg-slate-900 text-white shadow-xs' 
-                                  : 'bg-slate-50 text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200/80'
+                                  ? 'bg-[#3730A3] text-white border-[#3730A3]' 
+                                  : 'bg-[#F6F5F0] text-[#475063] hover:text-[#14171F] border-[#D5D0BC]'
                             }`}
                          >
                             {cat.icon}
@@ -533,26 +589,26 @@ export default function PublicStudentView() {
                    {(rewardCategory === 'all' || rewardCategory === 'powerups') && powerups.length > 0 && (
                       <div className="space-y-3 sm:space-y-4">
                          <div className="flex items-center gap-2.5 px-1">
-                            <div className="bg-amber-100 p-1.5 sm:p-2 rounded-xl"><Zap className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" /></div>
-                            <h3 className="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">Superpoderes</h3>
+                            <div className="bg-[#FFFBEB] border border-[#FDE68A] p-1.5 rounded-lg"><Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[#D97706]" /></div>
+                            <h3 className="text-lg sm:text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">Superpoderes</h3>
                          </div>
                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {powerups.map(reward => {
                                const isBought = data.purchases?.some(p => p.reward_id === reward.id);
                                const canAfford = totalNotyxCoins >= reward.cost_coins;
                                return (
-                                 <div key={reward.id} className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all flex flex-col justify-between ${isBought ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200/80 hover:border-amber-300 shadow-2xs hover:shadow-xs'}`}>
+                                 <div key={reward.id} className={`bg-white rounded-2xl p-4 sm:p-5 border transition-[border-color] duration-150 flex flex-col justify-between shadow-[0_2px_6px_rgba(20,23,31,0.04)] ${isBought ? 'border-[#FDE68A] bg-[#FFFBEB]' : 'border-[#E2DEC9] hover:border-[#D5D0BC]'}`}>
                                     <div>
-                                       <div className="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center border border-amber-100 mb-3 shadow-2xs">
-                                         <RewardIcon reward={reward} name={reward.name} icon={reward.icon} className="w-6 h-6 text-amber-600" textClassName="text-2xl" />
+                                       <div className="w-11 h-11 rounded-xl bg-[#FFFBEB] flex items-center justify-center border border-[#FDE68A] mb-3">
+                                         <RewardIcon reward={reward} name={reward.name} icon={reward.icon} className="w-5 h-5 text-[#D97706]" textClassName="text-xl" />
                                        </div>
-                                       <h4 className="text-base sm:text-lg font-bold text-slate-900 mb-1">{reward.name}</h4>
-                                       <p className="text-slate-500 text-xs sm:text-sm font-medium mb-4 leading-relaxed">{reward.description}</p>
+                                       <h4 className="text-base sm:text-lg font-['Bricolage_Grotesque'] font-bold text-[#14171F] mb-1">{reward.name}</h4>
+                                       <p className="text-[#475063] text-xs sm:text-sm font-medium mb-4 leading-relaxed">{reward.description}</p>
                                     </div>
                                     <Button 
                                       disabled={isBought || !canAfford} 
                                       onClick={() => handlePurchase(reward)}
-                                      className={`w-full h-10 sm:h-11 rounded-xl font-bold uppercase text-xs tracking-wider cursor-pointer ${isBought ? 'bg-amber-100 text-amber-800' : canAfford ? 'bg-amber-500 text-white shadow-xs hover:bg-amber-600' : 'bg-slate-100 text-slate-400'}`}
+                                      className={`w-full h-10 rounded-xl font-mono font-bold uppercase text-xs tracking-wider cursor-pointer ${isBought ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]' : canAfford ? 'bg-[#D97706] text-white hover:bg-[#B45309]' : 'bg-[#EFECE4] text-[#6E7687]'}`}
                                     >
                                        {isBought ? 'Desbloqueado' : <><CoinsIcon className="w-3.5 h-3.5 mr-1.5" /> {reward.cost_coins}</>}
                                     </Button>
@@ -567,10 +623,10 @@ export default function PublicStudentView() {
                    {(rewardCategory === 'all' || rewardCategory === 'skins') && cosmetics.length > 0 && (
                       <div className="space-y-3 sm:space-y-4">
                          <div className="flex items-center gap-2.5 px-1">
-                            <div className="bg-fuchsia-100 p-1.5 sm:p-2 rounded-xl"><Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-fuchsia-600" /></div>
+                            <div className="bg-[#EEF2FF] border border-[#C7D2FE] p-1.5 rounded-lg"><Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#3730A3]" /></div>
                             <div>
-                              <h3 className="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">Temas Legendarios</h3>
-                              <p className="text-[11px] text-slate-400 font-medium">Personalizá tu tarjeta de estudiante con efectos, halos y partículas animadas</p>
+                              <h3 className="text-lg sm:text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">Temas Legendarios</h3>
+                              <p className="text-xs text-[#6E7687] font-medium">Personalizá tu tarjeta de estudiante con efectos, halos y partículas animadas</p>
                             </div>
                          </div>
                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -604,10 +660,10 @@ export default function PublicStudentView() {
                    {(rewardCategory === 'all' || rewardCategory === 'class') && classRewards.length > 0 && (
                       <div className="space-y-3 sm:space-y-4">
                          <div className="flex items-center gap-2.5 px-1">
-                            <div className="bg-blue-100 p-1.5 sm:p-2 rounded-xl"><Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" /></div>
+                            <div className="bg-[#EEF2FF] border border-[#C7D2FE] p-1.5 rounded-lg"><Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-[#3730A3]" /></div>
                             <div>
-                              <h3 className="text-lg sm:text-xl font-extrabold text-slate-800 tracking-tight">Premios de Clase</h3>
-                              <p className="text-[11px] text-slate-400 font-medium">Recompensas especiales canjeables en el aula</p>
+                              <h3 className="text-lg sm:text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">Premios de Clase</h3>
+                              <p className="text-xs text-[#6E7687] font-medium">Recompensas especiales canjeables en el aula</p>
                             </div>
                          </div>
                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -615,18 +671,18 @@ export default function PublicStudentView() {
                                const isBought = data.purchases?.some(p => p.reward_id === reward.id);
                                const canAfford = totalNotyxCoins >= reward.cost_coins;
                                return (
-                                 <div key={reward.id} className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all flex flex-col justify-between ${isBought ? 'border-blue-300 bg-blue-50/20' : 'border-slate-200/80 hover:border-blue-300 shadow-2xs hover:shadow-xs'}`}>
+                                 <div key={reward.id} className={`bg-white rounded-2xl p-4 sm:p-5 border transition-[border-color] duration-150 flex flex-col justify-between shadow-[0_2px_6px_rgba(20,23,31,0.04)] ${isBought ? 'border-[#C7D2FE] bg-[#EEF2FF]' : 'border-[#E2DEC9] hover:border-[#D5D0BC]'}`}>
                                     <div>
-                                       <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center border border-blue-100 mb-3 shadow-2xs">
-                                         <RewardIcon reward={reward} name={reward.name} icon={reward.icon} className="w-6 h-6 text-blue-600" textClassName="text-2xl" />
+                                       <div className="w-11 h-11 rounded-xl bg-[#EEF2FF] flex items-center justify-center border border-[#C7D2FE] mb-3">
+                                         <RewardIcon reward={reward} name={reward.name} icon={reward.icon} className="w-5 h-5 text-[#3730A3]" textClassName="text-xl" />
                                        </div>
-                                       <h4 className="text-base sm:text-lg font-bold text-slate-900 mb-1">{reward.name}</h4>
-                                       <p className="text-slate-500 text-xs sm:text-sm font-medium mb-4 leading-relaxed">{reward.description}</p>
+                                       <h4 className="text-base sm:text-lg font-['Bricolage_Grotesque'] font-bold text-[#14171F] mb-1">{reward.name}</h4>
+                                       <p className="text-[#475063] text-xs sm:text-sm font-medium mb-4 leading-relaxed">{reward.description}</p>
                                     </div>
                                     <Button 
                                       disabled={isBought || !canAfford} 
                                       onClick={() => handlePurchase(reward)}
-                                       className={`w-full h-10 sm:h-11 rounded-xl font-bold uppercase text-xs tracking-wider cursor-pointer ${isBought ? 'bg-blue-100 text-blue-800' : canAfford ? 'bg-blue-600 text-white shadow-xs hover:bg-blue-700' : 'bg-slate-100 text-slate-400'}`}
+                                       className={`w-full h-10 rounded-xl font-mono font-bold uppercase text-xs tracking-wider cursor-pointer ${isBought ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]' : canAfford ? 'bg-[#3730A3] text-white hover:bg-[#2A2380]' : 'bg-[#EFECE4] text-[#6E7687]'}`}
                                     >
                                        {isBought ? 'Adquirido' : <><CoinsIcon className="w-3.5 h-3.5 mr-1.5" /> {reward.cost_coins}</>}
                                     </Button>
@@ -642,6 +698,7 @@ export default function PublicStudentView() {
              {activeShopTab === "pokemon" && (
                 <div className="animate-in slide-in-from-bottom-4 duration-500">
                    <PokemonStoreTab 
+                     classId={data.class_id}
                      notyxCoins={totalNotyxCoins} 
                      onBuySuccess={fetchData} 
                      onBuyRequest={handlePokemonPurchase} 
@@ -674,28 +731,27 @@ export default function PublicStudentView() {
 
       {/* DNI Modal */}
       {showDniModal && (
-        <div className="fixed inset-0 bg-slate-900/90 backdrop-blur-xl z-[100] flex items-center justify-center p-4">
-           <div className="bg-white rounded-[3rem] w-full max-w-sm p-12 shadow-2xl relative overflow-hidden animate-in zoom-in">
-              <div className="text-center">
-                 <div className="w-24 h-24 bg-orange-50 text-orange-500 rounded-[2rem] flex items-center justify-center mx-auto mb-8"><ShieldCheck className="w-12 h-12" /></div>
-                 <h3 className="text-3xl font-black text-slate-900 tracking-tight mb-3">Seguridad Notyx</h3>
-                 <p className="text-slate-500 text-sm font-medium mb-10">Ingresa tu DNI para autorizar el canje de <span className="font-black text-orange-600">{selectedReward?.name}</span>.</p>
-                 <input type="password" placeholder="Tu DNI aquí..." className={`w-full bg-slate-50 border-4 rounded-3xl px-8 py-5 font-black text-center text-2xl outline-none mb-6 transition-all ${dniError ? 'border-red-500 bg-red-50' : 'border-transparent focus:border-orange-500'}`} value={dniInput} onChange={e => setDniInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && confirmPurchase()} />
-                 {dniError && <p className="text-red-500 text-xs font-black uppercase tracking-widest mb-6">{dniError}</p>}
-                 <div className="flex gap-4">
-                    <Button onClick={confirmPurchase} disabled={purchasing === selectedReward?.id} className="flex-1 bg-orange-500 text-white h-16 rounded-2xl font-black uppercase text-xs tracking-widest shadow-xl shadow-orange-500/20">Confirmar</Button>
-                    <Button onClick={() => setShowDniModal(false)} variant="ghost" className="flex-1 text-slate-400 font-bold">Cerrar</Button>
-                 </div>
+        <div className="modal-backdrop z-[100]">
+           <div className="modal max-w-sm text-center space-y-5">
+              <div className="w-16 h-16 bg-[#FFFBEB] text-[#D97706] border border-[#FDE68A] rounded-2xl flex items-center justify-center mx-auto"><ShieldCheck className="w-8 h-8" /></div>
+              <div>
+                 <h3 className="text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight mb-1">Seguridad Notyx</h3>
+                 <p className="text-[#475063] text-sm font-medium">Ingresa tu DNI para autorizar el canje de <span className="font-bold text-[#14171F]">{selectedReward?.name}</span>.</p>
+              </div>
+              <input type="password" placeholder="Tu DNI aquí..." className={`w-full bg-[#F6F5F0] border-2 rounded-xl px-5 py-4 font-mono font-bold text-center text-xl outline-none transition-[border-color,background-color] duration-150 ${dniError ? 'border-[#DC2626] bg-[#FEF2F2]' : 'border-[#D5D0BC] focus:border-[#3730A3] focus:bg-white'}`} value={dniInput} onChange={e => setDniInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && confirmPurchase()} />
+              {dniError && <p className="text-[#DC2626] text-xs font-bold uppercase tracking-wider">{dniError}</p>}
+              <div className="flex gap-3">
+                 <Button onClick={confirmPurchase} disabled={purchasing === selectedReward?.id} className="flex-1 bg-[#3730A3] hover:bg-[#2A2380] text-white h-12 rounded-xl font-semibold text-xs tracking-wide cursor-pointer">Confirmar</Button>
+                 <Button onClick={() => setShowDniModal(false)} variant="ghost" className="flex-1 text-[#475063] hover:bg-[#EFECE4] rounded-xl font-semibold text-xs">Cerrar</Button>
               </div>
            </div>
         </div>
       )}
       {/* Skin Preview Modal */}
       {previewSkin && (
-        <div className="fixed inset-0 bg-slate-900/95 backdrop-blur-2xl z-[200] flex items-center justify-center p-6" onClick={() => setPreviewSkin(null)}>
+        <div className="fixed inset-0 bg-[#14171F]/90 backdrop-blur-md z-[200] flex items-center justify-center p-6" onClick={() => setPreviewSkin(null)}>
            <div className="w-full max-w-sm animate-in zoom-in duration-300" onClick={e => e.stopPropagation()}>
-              <div className="relative group">
-                 <div className="absolute -inset-1 bg-gradient-to-r from-fuchsia-600 to-purple-600 rounded-[3rem] blur opacity-30 group-hover:opacity-100 transition duration-1000 group-hover:duration-200"></div>
+              <div>
                  <StudentCard 
                     student={{
                        ...data,
@@ -706,12 +762,12 @@ export default function PublicStudentView() {
                     }} 
                  />
               </div>
-              <div className="mt-12 text-center space-y-6">
+              <div className="mt-8 text-center space-y-5">
                  <div>
-                    <h3 className="text-3xl font-black text-white tracking-tight mb-2">{previewSkin.name}</h3>
-                    <p className="text-slate-400 font-medium">{previewSkin.description}</p>
+                    <h3 className="text-2xl font-['Bricolage_Grotesque'] font-extrabold text-white tracking-tight mb-1">{previewSkin.name}</h3>
+                    <p className="text-[#A8B0C2] font-medium text-sm">{previewSkin.description}</p>
                  </div>
-                 <Button onClick={() => setPreviewSkin(null)} className="mx-auto bg-white/10 hover:bg-white/20 text-white px-10 py-4 rounded-2xl font-black uppercase text-xs tracking-widest border border-white/10 transition-all">
+                 <Button onClick={() => setPreviewSkin(null)} className="mx-auto bg-white/15 hover:bg-white/25 text-white px-8 py-3 rounded-xl font-semibold text-xs tracking-wide border border-white/15 transition-colors cursor-pointer">
                     Cerrar Vista Previa
                  </Button>
               </div>
@@ -724,7 +780,7 @@ export default function PublicStudentView() {
 
 function Button({ children, className, onClick, disabled, variant = "solid" }) {
   return (
-    <button disabled={disabled} onClick={onClick} className={`flex items-center justify-center transition-all active:scale-95 disabled:opacity-50 hover:brightness-110 ${className}`}>
+    <button disabled={disabled} onClick={onClick} className={`flex items-center justify-center transition-[transform,background-color,border-color,color,opacity] duration-150 active:scale-95 disabled:opacity-50 ${className}`}>
       {children}
     </button>
   );

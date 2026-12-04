@@ -3,8 +3,7 @@ import { supabase } from "../lib/supabase";
 import { useNavigate, Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import { UserPlus, Mail, Lock, ArrowRight, Loader2, ArrowLeft } from "lucide-react";
-import { useTheme } from "../providers/ThemeProvider";
+import { UserPlus, Mail, Lock, ArrowRight, Loader2, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
 import { useToast } from "../providers/ToastProvider";
 
 export default function Register() {
@@ -13,7 +12,6 @@ export default function Register() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
 
   const handleRegister = async (e) => {
@@ -29,9 +27,7 @@ export default function Register() {
       email,
       password,
       options: {
-        data: {
-          role: 'teacher'
-        }
+        data: { role: "teacher" }
       }
     });
     if (error) toast("Error: " + error.message, "error");
@@ -42,100 +38,119 @@ export default function Register() {
     setLoading(false);
   };
 
+  const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 relative overflow-hidden font-sans">
-      <div className="absolute top-0 left-0 w-full h-full pointer-events-none -z-10">
-        <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-blue-200/40 blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50vw] h-[50vw] bg-purple-200/40 blur-[120px] rounded-full" />
-      </div>
-
-      <div className="w-full max-w-md animate-in slide-up">
-        <Link to="/" className="inline-flex items-center gap-2 px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-500 hover:text-blue-600 transition-colors mb-6 group">
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Volver al inicio
+    <div className="min-h-screen technical-grid-bg flex flex-col justify-between p-4 sm:p-6">
+      <header className="max-w-md w-full mx-auto flex items-center justify-between pt-2">
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E2DEC9] text-xs font-semibold text-[#475063] hover:text-[#14171F] hover:bg-[#FBF9F5] transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Volver al Acceso</span>
         </Link>
+        <span className="text-[11px] font-mono font-semibold text-[#6E7687] uppercase tracking-wider">
+          Registro Docente
+        </span>
+      </header>
 
-        <Card className="rounded-[2.5rem] border border-slate-200/80 shadow-2xl shadow-slate-900/5 bg-white/95 backdrop-blur-2xl overflow-hidden group">
-          <div className="h-1.5 bg-gradient-to-r from-purple-500 to-blue-600 opacity-60 group-hover:opacity-100 transition-opacity" />
-          <CardHeader className="space-y-2 pt-10 pb-6 px-8 sm:px-10">
-            <div className="bg-purple-50 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 border border-purple-100">
-              <UserPlus className="w-6 h-6 text-purple-600" />
+      <main className="w-full max-w-md mx-auto my-auto py-8 animate-in fade-in duration-300">
+        <Card className="rounded-2xl border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] bg-white overflow-hidden">
+          <CardHeader className="pt-7 pb-5 px-6 sm:px-8 border-b border-[#EFECE4]">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] flex items-center justify-center text-[#3730A3] shrink-0">
+                <UserPlus className="w-5 h-5" />
+              </div>
+              <div>
+                <CardTitle className="text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F]">
+                  Crear Cuenta Docente
+                </CardTitle>
+                <CardDescription className="font-medium text-[#475063] text-xs mt-0.5">
+                  Registrate para administrar tus cursos, actas y sesiones en vivo.
+                </CardDescription>
+              </div>
             </div>
-            <CardTitle className="text-3xl font-black text-slate-900 tracking-tight font-['Outfit']">Crear Cuenta</CardTitle>
-            <CardDescription className="font-bold text-slate-500">Registrate como docente para empezar.</CardDescription>
           </CardHeader>
-          <CardContent className="px-10 pb-12">
-            <form onSubmit={handleRegister} className="space-y-6">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="label">Correo Electrónico</label>
-                  <div className="input-wrapper group">
-                    <Mail className="input-icon w-5 h-5" />
-                    <input
-                      type="email"
-                      placeholder="ej: prof.gonzalez@colegio.edu"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="input input-with-icon"
-                    />
-                  </div>
-                </div>
 
-                <div className="space-y-2">
-                  <label className="label">Contraseña</label>
-                  <div className="input-wrapper group">
-                    <Lock className="input-icon w-5 h-5" />
-                    <input
-                      type="password"
-                      placeholder="Mínimo 6 caracteres"
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="input input-with-icon"
-                    />
-                  </div>
+          <CardContent className="px-6 sm:px-8 py-6">
+            <form onSubmit={handleRegister} className="space-y-4">
+              <div>
+                <label className="label">Correo Electrónico</label>
+                <div className="input-wrapper">
+                  <Mail className="input-icon" />
+                  <input
+                    type="email"
+                    placeholder="ej: prof.gonzalez@colegio.edu"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="input input-with-icon"
+                  />
                 </div>
+              </div>
 
-                <div className="space-y-2">
-                  <label className="label">Repetir Contraseña</label>
-                  <div className={`input-wrapper group ${confirmPassword && password !== confirmPassword ? "ring-2 ring-rose-400 rounded-2xl" : ""}`}>
-                    <Lock className={`input-icon w-5 h-5 ${confirmPassword && password !== confirmPassword ? "text-rose-500" : ""}`} />
-                    <input
-                      type="password"
-                      placeholder="Repetí la contraseña"
-                      required
-                      minLength={6}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="input input-with-icon"
-                    />
-                  </div>
-                  {confirmPassword && password !== confirmPassword && (
-                    <p className="text-xs font-bold text-rose-500 mt-1">
-                      Las contraseñas no coinciden
-                    </p>
-                  )}
-                  {confirmPassword && password === confirmPassword && (
-                    <p className="text-xs font-bold text-emerald-600 mt-1">
-                      Las contraseñas coinciden
-                    </p>
-                  )}
+              <div>
+                <label className="label">Contraseña</label>
+                <div className="input-wrapper">
+                  <Lock className="input-icon" />
+                  <input
+                    type="password"
+                    placeholder="Mínimo 6 caracteres"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="input input-with-icon"
+                  />
                 </div>
+              </div>
+
+              <div>
+                <label className="label">Repetir Contraseña</label>
+                <div className="input-wrapper">
+                  <Lock className={`input-icon ${passwordsMismatch ? "text-[#DC2626]" : ""}`} />
+                  <input
+                    type="password"
+                    placeholder="Repetí la contraseña"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className={`input input-with-icon ${passwordsMismatch ? "border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/15" : ""}`}
+                  />
+                </div>
+                {passwordsMismatch && (
+                  <p className="text-xs font-semibold text-[#DC2626] mt-1.5 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5" /> Las contraseñas no coinciden
+                  </p>
+                )}
+                {passwordsMatch && (
+                  <p className="text-xs font-semibold text-[#059669] mt-1.5 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Las contraseñas coinciden
+                  </p>
+                )}
               </div>
 
               <Button
                 type="submit"
-                disabled={loading || (confirmPassword.length > 0 && password !== confirmPassword)}
-                className="w-full h-14 rounded-2xl bg-gradient-to-r from-purple-600 to-blue-700 shadow-xl shadow-purple-600/20 font-black text-lg gap-3"
+                disabled={loading || passwordsMismatch}
+                className="w-full h-11 rounded-xl bg-[#3730A3] hover:bg-[#312E81] text-white font-bold text-sm gap-2 mt-2"
               >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Registrarme"}
-                {!loading && <ArrowRight className="w-5 h-5" />}
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Completar Registro"}
+                {!loading && <ArrowRight className="w-4 h-4" />}
               </Button>
             </form>
           </CardContent>
         </Card>
-      </div>
+      </main>
+
+      <footer className="max-w-md w-full mx-auto text-center pb-2">
+        <p className="text-[11px] font-mono text-[#6E7687]">
+          NOTYX EDU · ALTA INSTITUCIONAL
+        </p>
+      </footer>
     </div>
   );
 }

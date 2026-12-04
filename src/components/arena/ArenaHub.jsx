@@ -27,20 +27,20 @@ const GAMES_LIST = [
     id: 'Memory Match', 
     name: 'Memory Match', 
     icon: Puzzle, 
-    color: 'text-indigo-500', 
-    bg: 'from-indigo-500/10 to-purple-500/5', 
-    border: 'border-indigo-200',
-    accentColor: '#6366f1',
+    color: 'text-[#3730A3]', 
+    bg: 'bg-[#EEF2FF]', 
+    border: 'border-[#C7D2FE]',
+    accentColor: '#3730A3',
     desc: 'Encuentra las parejas con agilidad visual y memoria de corto plazo.'
   },
   { 
     id: 'Sudoku', 
     name: 'Sudyx (4x4)', 
     icon: Brain, 
-    color: 'text-purple-500', 
-    bg: 'from-purple-500/10 to-pink-500/5', 
-    border: 'border-purple-200',
-    accentColor: '#a855f7',
+    color: 'text-[#14171F]', 
+    bg: 'bg-[#FBF9F5]', 
+    border: 'border-[#E2DEC9]',
+    accentColor: '#14171F',
     desc: 'Desafío de deducción lógica y patrones numéricos.'
   },
   { 
@@ -531,15 +531,15 @@ export default function ArenaHub({
                     >
                       <div className="flex items-center gap-4 min-w-0">
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 ${
-                          didIWin ? 'bg-amber-100 text-amber-700' : didILose ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'
+                          didIWin ? 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]' : didILose ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]' : 'bg-[#EFECE4] text-[#475063]'
                         }`}>
                           {didIWin ? '🏆' : didILose ? '💀' : isTie ? '🤝' : '⏳'}
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-black text-slate-900 text-sm truncate">
+                          <h4 className="font-['Bricolage_Grotesque'] font-bold text-[#14171F] text-sm truncate">
                             VS {opponent?.student_name || 'Compañero'}
                           </h4>
-                          <p className="text-[11px] text-slate-400 font-medium">
+                          <p className="text-[11px] text-[#6E7687] font-medium">
                             {d.game_name} • {d.difficulty} • Apuesta: {d.wager_coins} Coins
                           </p>
                         </div>
@@ -548,8 +548,8 @@ export default function ArenaHub({
                       <div className="flex items-center gap-3 shrink-0">
                         {isFinished ? (
                           <div className="text-right">
-                            <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider block ${
-                              didIWin ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : didILose ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-600'
+                            <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider block ${
+                              didIWin ? 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]' : didILose ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]' : 'bg-[#EFECE4] text-[#475063]'
                             }`}>
                               {didIWin ? '+ Victoria' : didILose ? '- Derrota' : 'Empate'}
                             </span>
@@ -635,7 +635,7 @@ export default function ArenaHub({
               {/* 1st Place (Crown) */}
               {leaderboardForGame[0] && (
                 <div className="flex flex-col items-center flex-1 max-w-[160px] -mt-6">
-                  <div className="text-2xl mb-1 animate-bounce">👑</div>
+                  <div className="text-2xl mb-1">👑</div>
                   <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-amber-50 border-4 border-amber-400 shadow-2xl overflow-hidden mb-2 relative">
                     {leaderboardForGame[0].class_students?.avatar_url ? (
                       <img src={leaderboardForGame[0].class_students.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -681,7 +681,7 @@ export default function ArenaHub({
                   <span className="text-[10px] font-black text-slate-500">
                     {leaderboardForGame[2].high_score} pts
                   </span>
-                  <div className="w-full h-12 bg-amber-100 rounded-t-2xl mt-2 flex items-center justify-center font-black text-slate-500">
+                  <div className="w-full h-12 bg-[#FFFBEB] border border-[#FDE68A] rounded-t-xl mt-2 flex items-center justify-center font-bold text-[#92400E]">
                     🥉
                   </div>
                 </div>

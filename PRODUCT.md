@@ -1,9 +1,5 @@
 # Product
 
-## Register
-
-product
-
 ## Users
 
 **Teachers** — Use the platform during class from a desktop/tablet/projector to record attendance, enter grades in live sessions, manage courses and students, and configure rewards. Primary workflow is speed and accuracy during class time.

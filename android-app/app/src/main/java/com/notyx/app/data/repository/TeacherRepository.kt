@@ -1,5 +1,6 @@
 package com.notyx.app.data.repository
 
+import android.util.Log
 import com.notyx.app.data.SupabaseConfig
 import com.notyx.app.data.models.*
 import io.github.jan.supabase.postgrest.from
@@ -502,132 +503,57 @@ class TeacherRepository {
         }
     }
 
-    suspend fun saveGrade(classStudentId: String, criteriaId: String, score: Double): Result<Unit> {
+    /**
+     * Upsert atómico en una sola petición HTTP.
+     * Mismo contrato que la web (LiveSession.jsx): on_conflict = class_student_id,criteria_id.
+     */
+    private suspend fun upsertGrades(pairs: List<Pair<String, String>>, score: Double, tag: String): Result<Unit> {
         return try {
-            val existing = postgrest.from("grades")
-                .select {
-                    filter {
-                        eq("class_student_id", classStudentId)
-                        eq("criteria_id", criteriaId)
-                    }
-                }
-                .decodeSingleOrNull<Grade>()
-
-            if (existing != null) {
-                postgrest.from("grades")
-                    .update({
-                        set("score", score)
-                    }) {
-                        filter {
-                            eq("id", existing.id ?: "")
-                        }
-                    }
-            } else {
-                val newGrade = Grade(
-                    id = java.util.UUID.randomUUID().toString(),
-                    classStudentId = classStudentId,
-                    criteriaId = criteriaId,
-                    score = score
+            if (pairs.isEmpty()) return Result.success(Unit)
+            val now = java.time.Instant.now().toString()
+            val payload = pairs.distinct().map { (studentId, critId) ->
+                GradeUpsert(
+                    classStudentId = studentId,
+                    criteriaId = critId,
+                    score = score,
+                    updatedAt = now
                 )
-                postgrest.from("grades").insert(newGrade)
+            }
+            postgrest.from("grades").upsert(payload) {
+                onConflict = "class_student_id,criteria_id"
             }
             Result.success(Unit)
         } catch (e: Exception) {
+            Log.e("TeacherRepo", "Error en $tag (${pairs.size} notas)", e)
             Result.failure(e)
         }
     }
+
+    suspend fun saveGrade(classStudentId: String, criteriaId: String, score: Double): Result<Unit> =
+        upsertGrades(listOf(classStudentId to criteriaId), score, "saveGrade")
 
     suspend fun saveAllCriteriaGradesForStudent(
         classStudentId: String,
         criteriaIds: List<String>,
         score: Double
-    ): Result<Unit> = coroutineScope {
-        try {
-            if (criteriaIds.isEmpty()) return@coroutineScope Result.success(Unit)
-
-            val existingGrades = postgrest.from("grades")
-                .select {
-                    filter {
-                        eq("class_student_id", classStudentId)
-                        isIn("criteria_id", criteriaIds)
-                    }
-                }
-                .decodeList<Grade>()
-
-            val existingByCrit = existingGrades.associateBy { it.criteriaId }
-
-            val deferreds = criteriaIds.map { critId ->
-                async {
-                    val existing = existingByCrit[critId]
-                    if (existing != null) {
-                        postgrest.from("grades")
-                            .update({
-                                set("score", score)
-                            }) {
-                                filter { eq("id", existing.id ?: "") }
-                            }
-                    } else {
-                        val newGrade = Grade(
-                            id = java.util.UUID.randomUUID().toString(),
-                            classStudentId = classStudentId,
-                            criteriaId = critId,
-                            score = score
-                        )
-                        postgrest.from("grades").insert(newGrade)
-                    }
-                }
-            }
-            deferreds.awaitAll()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
+    ): Result<Unit> =
+        upsertGrades(criteriaIds.map { classStudentId to it }, score, "saveAllCriteriaGradesForStudent")
 
     suspend fun saveCriteriaGradeForClass(
         criteriaId: String,
         classStudentIds: List<String>,
         score: Double
-    ): Result<Unit> = coroutineScope {
-        try {
-            if (classStudentIds.isEmpty()) return@coroutineScope Result.success(Unit)
+    ): Result<Unit> =
+        upsertGrades(classStudentIds.map { it to criteriaId }, score, "saveCriteriaGradeForClass")
 
-            val existingGrades = postgrest.from("grades")
-                .select {
-                    filter {
-                        eq("criteria_id", criteriaId)
-                        isIn("class_student_id", classStudentIds)
-                    }
-                }
-                .decodeList<Grade>()
-
-            val existingByStudent = existingGrades.associateBy { it.classStudentId }
-
-            val deferreds = classStudentIds.map { studentId ->
-                async {
-                    val existing = existingByStudent[studentId]
-                    if (existing != null) {
-                        postgrest.from("grades")
-                            .update({
-                                set("score", score)
-                            }) {
-                                filter { eq("id", existing.id ?: "") }
-                            }
-                    } else {
-                        val newGrade = Grade(
-                            id = java.util.UUID.randomUUID().toString(),
-                            classStudentId = studentId,
-                            criteriaId = criteriaId,
-                            score = score
-                        )
-                        postgrest.from("grades").insert(newGrade)
-                    }
-                }
-            }
-            deferreds.awaitAll()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
+    suspend fun saveAllSessionGradesForClass(
+        criteriaIds: List<String>,
+        classStudentIds: List<String>,
+        score: Double
+    ): Result<Unit> =
+        upsertGrades(
+            criteriaIds.flatMap { critId -> classStudentIds.map { studentId -> studentId to critId } },
+            score,
+            "saveAllSessionGradesForClass"
+        )
 }

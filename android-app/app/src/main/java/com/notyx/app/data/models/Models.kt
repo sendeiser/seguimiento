@@ -84,6 +84,20 @@ data class Grade(
     val score: Double = 0.0
 )
 
+/**
+ * Payload de escritura para upsert de notas.
+ * No incluye `id`: en conflicto (class_student_id, criteria_id) PostgREST actualiza
+ * solo estas columnas y conserva el id original de la fila existente.
+ * Todos los campos son obligatorios para que siempre se serialicen.
+ */
+@Serializable
+data class GradeUpsert(
+    @SerialName("class_student_id") val classStudentId: String,
+    @SerialName("criteria_id") val criteriaId: String,
+    val score: Double,
+    @SerialName("updated_at") val updatedAt: String
+)
+
 @Serializable
 data class Attendance(
     val id: String? = null,

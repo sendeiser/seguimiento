@@ -2,6 +2,10 @@ import React, { useEffect, useState, useCallback } from "react";
 import { Loader2, Search, Lock, CheckCircle2, Sparkles, AlertCircle, RefreshCw } from "lucide-react";
 import { listPokemon, getPokemonDetails } from "../../lib/pokemonService";
 import { getStudentPokemon, addPokemonToStore } from "../../lib/pokemonStore";
+import {
+  fetchClassPokemonSettings,
+  saveClassPokemonSettings,
+} from "../../lib/classStoreSettings";
 import PokemonCard from "./PokemonCard";
 import { useAuth } from "../../providers/AuthProvider";
 import { useToast } from "../../providers/ToastProvider";
@@ -9,6 +13,7 @@ import { useTheme } from "../../providers/ThemeProvider";
 import { supabase } from "../../lib/supabase";
 
 export default function PokemonStoreTab({ 
+  classId,
   notyxCoins, 
   onBuySuccess, 
   onBuyRequest, 
@@ -47,9 +52,17 @@ export default function PokemonStoreTab({
     { id: 'fighting', label: 'Lucha', icon: '🥊' },
   ];
 
-  // Fetch store settings (status and custom prices)
+  // Fetch store settings (status and custom prices) isolated per classId
   const fetchSettings = useCallback(async () => {
+    setLoadingSettings(true);
     try {
+      if (classId) {
+        const classSettings = await fetchClassPokemonSettings(supabase, classId);
+        setStoreEnabled(classSettings.store_enabled !== false);
+        setCustomPrices(classSettings.custom_prices || {});
+        return classSettings;
+      }
+
       const { data, error } = await supabase
         .from("pokemon_settings")
         .select("*")
@@ -67,7 +80,7 @@ export default function PokemonStoreTab({
       setLoadingSettings(false);
     }
     return null;
-  }, []);
+  }, [classId]);
 
   useEffect(() => {
     fetchSettings();
@@ -78,12 +91,14 @@ export default function PokemonStoreTab({
       setOwnedIds(new Set(ownedPokemonIds));
     } else if (user || classStudentId) {
       fetchOwned();
+    } else {
+      setOwnedIds(new Set());
     }
-  }, [user, ownedPokemonIds, classStudentId]);
+  }, [user, ownedPokemonIds, classStudentId, classId]);
 
   useEffect(() => {
     fetchPokemon();
-  }, [page, selectedType]);
+  }, [page, selectedType, classId]);
 
   const fetchOwned = async () => {
     if (!user && !classStudentId) return;
@@ -133,26 +148,34 @@ export default function PokemonStoreTab({
     setLoading(false);
   };
 
-  // Toggle store enabled / disabled (teachers only)
+  // Toggle store enabled / disabled (teachers only, isolated per classId)
   const handleToggleStore = async () => {
     if (!isTeacher || togglingStore) return;
     const newStatus = !storeEnabled;
     setTogglingStore(true);
     try {
-      const { error } = await supabase
-        .from("pokemon_settings")
-        .update({ 
-          store_enabled: newStatus, 
-          updated_at: new Date().toISOString() 
-        })
-        .eq("id", "global");
+      if (classId) {
+        const { error } = await saveClassPokemonSettings(supabase, classId, {
+          storeEnabled: newStatus,
+          customPrices,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("pokemon_settings")
+          .update({ 
+            store_enabled: newStatus, 
+            updated_at: new Date().toISOString() 
+          })
+          .eq("id", "global");
+        if (error) throw error;
+      }
 
-      if (error) throw error;
       setStoreEnabled(newStatus);
       toast(
         newStatus 
-          ? "✅ Tienda Pokémon habilitada para todos los alumnos" 
-          : "🔒 Tienda Pokémon deshabilitada para los alumnos", 
+          ? "✅ Tienda Pokémon habilitada en esta clase" 
+          : "🔒 Tienda Pokémon pausada en esta clase", 
         "success"
       );
     } catch (e) {
@@ -163,7 +186,7 @@ export default function PokemonStoreTab({
     }
   };
 
-  // Update a single Pokemon's price (teachers only)
+  // Update a single Pokemon's price (teachers only, isolated per classId)
   const handleUpdatePrice = async (pokemonId, newPrice) => {
     const priceNum = Math.max(0, parseInt(newPrice, 10) || 0);
     const updatedPrices = { ...customPrices, [pokemonId]: priceNum };
@@ -175,16 +198,24 @@ export default function PokemonStoreTab({
     ));
 
     try {
-      const { error } = await supabase
-        .from("pokemon_settings")
-        .update({ 
-          custom_prices: updatedPrices, 
-          updated_at: new Date().toISOString() 
-        })
-        .eq("id", "global");
+      if (classId) {
+        const { error } = await saveClassPokemonSettings(supabase, classId, {
+          storeEnabled,
+          customPrices: updatedPrices,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("pokemon_settings")
+          .update({ 
+            custom_prices: updatedPrices, 
+            updated_at: new Date().toISOString() 
+          })
+          .eq("id", "global");
+        if (error) throw error;
+      }
 
-      if (error) throw error;
-      toast("✅ Precio del Pokémon actualizado correctamente", "success");
+      toast("✅ Precio del Pokémon guardado para esta clase", "success");
     } catch (e) {
       console.error("Error updating pokemon price:", e);
       toast("Error al guardar precio en el servidor", "error");

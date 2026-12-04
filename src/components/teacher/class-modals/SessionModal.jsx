@@ -11,34 +11,36 @@ export default function SessionModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-      <div className="bg-white rounded-[32px] sm:rounded-[40px] w-full max-w-sm p-6 sm:p-8 shadow-2xl animate-in zoom-in duration-300">
-        <h3 className="text-2xl font-black text-slate-900 mb-2">
-          {editingSession ? "Editar Sesión" : "Nueva Sesión"}
-        </h3>
-        <p className="text-slate-500 text-sm font-medium mb-8">
-          Seleccioná la fecha de la clase.
-        </p>
+    <div className="modal-backdrop">
+      <div className="modal max-w-sm space-y-5">
+        <div>
+          <h3 className="text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight mb-1">
+            {editingSession ? "Editar Sesión" : "Nueva Sesión"}
+          </h3>
+          <p className="text-[#475063] text-xs font-medium">
+            Seleccioná la fecha y el período de la clase.
+          </p>
+        </div>
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div>
-            <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
               Fecha de la Clase
             </label>
             <input
               type="date"
-              className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none transition-all"
+              className="input font-mono tabular-nums"
               value={sessionForm.date}
               onChange={(e) => setSessionForm({ ...sessionForm, date: e.target.value })}
             />
           </div>
 
           <div>
-            <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
               Cuatrimestre
             </label>
             <select
-              className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none transition-all"
+              className="input"
               value={sessionForm.cuatrimestre || 1}
               onChange={(e) => setSessionForm({ ...sessionForm, cuatrimestre: Number(e.target.value) })}
             >
@@ -47,17 +49,17 @@ export default function SessionModal({
             </select>
           </div>
 
-          <div className="flex flex-col gap-3 pt-4">
+          <div className="flex flex-col gap-2 pt-2">
             <Button
               onClick={onSaveSession}
-              className="h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]"
+              className="h-11 rounded-xl bg-[#3730A3] hover:bg-[#2A2380] text-white font-semibold tracking-wide text-xs cursor-pointer"
             >
               {editingSession ? "Actualizar Sesión" : "Comenzar Clase"}
             </Button>
             <Button
               variant="ghost"
               onClick={onClose}
-              className="h-12 rounded-2xl font-black text-slate-400"
+              className="h-10 rounded-xl font-semibold text-[#475063] hover:bg-[#EFECE4] cursor-pointer text-xs"
             >
               Cancelar
             </Button>

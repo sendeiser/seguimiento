@@ -3,12 +3,11 @@ import { supabase } from "./supabase";
 export async function getStudentPokemon(studentId, classStudentId = null) {
   let query = supabase.from("student_pokemon_store").select("*");
   
-  if (studentId && classStudentId) {
-    query = query.or(`student_id.eq.${studentId},class_student_id.eq.${classStudentId}`);
+  if (classStudentId) {
+    // Aislamiento estricto por inscripción a clase (cada clase tiene su propia Pokédex/tienda)
+    query = query.eq("class_student_id", classStudentId);
   } else if (studentId) {
     query = query.eq("student_id", studentId);
-  } else if (classStudentId) {
-    query = query.eq("class_student_id", classStudentId);
   } else {
     return [];
   }
@@ -66,8 +65,8 @@ export async function addPokemonXP(instanceId, xpAmount) {
   return data;
 }
 
-export async function addXPToAllStudentPokemon(studentId, xpAmount) {
-  const pokemon = await getStudentPokemon(studentId);
+export async function addXPToAllStudentPokemon(studentId, xpAmount, classStudentId = null) {
+  const pokemon = await getStudentPokemon(studentId, classStudentId);
   if (!pokemon || pokemon.length === 0) return;
 
   return Promise.all(pokemon.map(p => addPokemonXP(p.id, xpAmount)));

@@ -88,105 +88,107 @@ export default function StudentDashboard() {
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-[400px]">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+      <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#3730A3] border-t-transparent" />
     </div>
   );
 
   return (
-    <div className="space-y-10 animate-in fade-in duration-500 pb-20">
+    <div className="space-y-8 animate-in fade-in duration-500 pb-20">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-tight">Mi Progreso Notyx</h1>
-          <p className="text-slate-500 mt-1 font-medium text-base">Tu desempeño escolar y logros en un solo lugar.</p>
+          <h1 className="text-3xl sm:text-4xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-[-0.025em] leading-tight">Mi Progreso Notyx</h1>
+          <p className="text-[#475063] mt-1 font-medium text-sm sm:text-base">Tu desempeño escolar y logros en un solo lugar.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
            <Link to="/ranking">
              <Button
                variant="outline"
-               className="rounded-2xl h-11 px-5 border border-slate-200 gap-2 font-semibold text-xs text-slate-700 hover:bg-slate-50 shadow-sm active:scale-[0.98] transition-all"
+               className="rounded-xl h-10 px-4 bg-white border border-[#E2DEC9] gap-2 font-semibold text-xs text-[#14171F] hover:bg-[#FBF9F5] active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer"
              >
-               <Trophy className="w-4 h-4 text-amber-500" /> Ranking
+               <Trophy className="w-4 h-4 text-[#D97706]" /> Ranking
              </Button>
            </Link>
            <Link to="/shop">
-             <Button className="rounded-2xl h-11 px-5 gap-2 font-semibold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 active:scale-[0.98] transition-all">
+             <Button className="rounded-xl h-10 px-4 gap-2 font-semibold text-xs bg-[#3730A3] hover:bg-[#2A2380] text-white shadow-[0_1px_2px_rgba(55,48,163,0.2)] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer">
                <ShoppingBag className="w-4 h-4" /> Tienda
              </Button>
            </Link>
         </div>
       </div>
 
-      {/* Global Gamification Card - Apple Light Material */}
+      {/* Global Gamification Card */}
       {gamificationData && (
-         <div className="relative overflow-hidden rounded-3xl bg-white text-slate-900 p-6 sm:p-8 md:p-10 shadow-sm border border-slate-200/90 group min-w-0">
-            <div className="absolute top-0 right-0 w-[450px] h-[450px] bg-gradient-to-br from-blue-500/10 via-indigo-500/5 to-transparent rounded-full blur-[90px] -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-            
-            <div className="relative z-10 flex flex-col lg:flex-row items-center gap-8 lg:gap-12">
+         <div className="rounded-2xl bg-white text-[#14171F] p-6 sm:p-8 border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] min-w-0">
+            <div className="flex flex-col lg:flex-row items-center gap-7 lg:gap-10">
                <div className="shrink-0 relative">
-                  <div className="w-36 h-36 rounded-3xl border border-blue-200/80 flex flex-col items-center justify-center font-bold shadow-sm bg-gradient-to-br from-blue-50/80 to-indigo-50/50 backdrop-blur-md transition-transform duration-500 group-hover:scale-105">
-                    <Trophy className="w-14 h-14 mb-2 text-blue-600 group-hover:text-blue-500 transition-colors" />
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider leading-none">Rango</span>
-                    <span className="text-lg font-black tracking-tight mt-1 text-slate-900">{gamificationData.rank.name}</span>
+                  <div className="w-32 h-32 rounded-2xl border border-[#C7D2FE] flex flex-col items-center justify-center font-bold bg-[#EEF2FF]">
+                    <Trophy className="w-11 h-11 mb-1.5 text-[#3730A3]" />
+                    <span className="text-[10px] font-bold text-[#475063] uppercase tracking-wider leading-none">Rango</span>
+                    <span className="text-base font-['Bricolage_Grotesque'] font-extrabold tracking-tight mt-1 text-[#1E1B4B]">{gamificationData.rank.name}</span>
                   </div>
-                  <div className="absolute -bottom-3 -right-3 w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center font-black text-lg border-4 border-white shadow-md">
+                  <div className="absolute -bottom-2.5 -right-2.5 w-11 h-11 bg-[#14171F] text-white rounded-xl flex items-center justify-center font-mono font-bold tabular-nums text-base border-2 border-white shadow-sm">
                     {gamificationData.currentLevel}
                   </div>
                </div>
                
-               <div className="flex-1 w-full space-y-6">
+               <div className="flex-1 w-full space-y-5">
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 text-center md:text-left">
                     <div>
-                      <h2 className="text-2xl sm:text-3xl font-black tracking-tight mb-1 text-slate-900">Nivel Global {gamificationData.currentLevel}</h2>
-                      <p className="text-slate-600 font-medium text-xs">Poder Total: <span className="font-bold text-blue-700">{gamificationData.currentXP} XP</span> acumulados</p>
+                      <h2 className="text-2xl sm:text-3xl font-['Bricolage_Grotesque'] font-extrabold tracking-tight mb-1 text-[#14171F]">
+                        Nivel Global <span className="font-mono tabular-nums">{gamificationData.currentLevel}</span>
+                      </h2>
+                      <p className="text-[#475063] font-medium text-xs">
+                        Poder Total: <span className="font-mono font-bold tabular-nums text-[#3730A3]">{gamificationData.currentXP} XP</span> acumulados
+                      </p>
                     </div>
-                    <div className="bg-amber-50/90 border border-amber-200/90 px-5 py-2.5 rounded-2xl shadow-2xs">
-                       <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider block mb-0.5">Notyx Coins</span>
-                       <span className="text-xl font-black text-amber-950 flex items-center justify-center md:justify-start gap-2">
-                         <Coins className="w-4 h-4 text-amber-600" /> {gamificationData.notyxCoins}
+                    <div className="bg-[#FFFBEB] border border-[#FDE68A] px-4 py-2.5 rounded-xl">
+                       <span className="text-[10px] font-bold text-[#92400E] uppercase tracking-wider block mb-0.5">Notyx Coins</span>
+                       <span className="text-xl font-mono font-bold tabular-nums text-[#92400E] flex items-center justify-center md:justify-start gap-2">
+                         <Coins className="w-4 h-4 text-[#D97706]" /> {gamificationData.notyxCoins}
                        </span>
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                     <div className="flex justify-between text-xs font-semibold text-slate-600">
+                  <div className="space-y-1.5">
+                     <div className="flex justify-between text-xs font-medium text-[#475063]">
                        <span>Siguiente Nivel</span>
-                       <span className="text-blue-700 font-bold">{gamificationData.currentLevelXP} / {gamificationData.nextLevelXP} XP</span>
+                       <span className="text-[#3730A3] font-mono font-bold tabular-nums">{gamificationData.currentLevelXP} / {gamificationData.nextLevelXP} XP</span>
                      </div>
-                     <div className="relative h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                     <div className="xp-bar h-3">
                        <div 
-                         className="absolute top-0 left-0 h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-600 rounded-full shadow-xs transition-all duration-700" 
+                         className="xp-bar-fill transition-[width] duration-700" 
                          style={{ width: `${(gamificationData.currentLevelXP / gamificationData.nextLevelXP) * 100}%` }}
                        />
                      </div>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4 border-t border-[#E2DEC9]">
                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600 shadow-2xs">
+                        <div className="w-10 h-10 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] flex items-center justify-center text-[#D97706]">
                            <Flame className="w-5 h-5" />
                         </div>
                         <div>
-                           <span className="text-lg font-black block leading-none text-slate-900">{gamificationData.maxStreak}</span>
-                           <span className="text-xs text-slate-600 font-medium">Racha Máxima</span>
+                           <span className="text-lg font-mono font-bold tabular-nums block leading-none text-[#14171F]">{gamificationData.maxStreak}</span>
+                           <span className="text-xs text-[#6E7687] font-medium">Racha Máxima</span>
                         </div>
                      </div>
                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-purple-50 border border-purple-200/80 flex items-center justify-center text-purple-600 shadow-2xs">
+                        <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] flex items-center justify-center text-[#3730A3]">
                            <Award className="w-5 h-5" />
                         </div>
                         <div>
-                           <span className="text-lg font-black block leading-none text-slate-900">{gamificationData.unlockedBadges.filter(b => b.unlocked).length}</span>
-                           <span className="text-xs text-slate-600 font-medium">Medallas</span>
+                           <span className="text-lg font-mono font-bold tabular-nums block leading-none text-[#14171F]">{gamificationData.unlockedBadges.filter(b => b.unlocked).length}</span>
+                           <span className="text-xs text-[#6E7687] font-medium">Medallas</span>
                         </div>
                      </div>
                      <div className="hidden md:flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shadow-2xs">
+                        <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#059669]">
                            <Shield className="w-5 h-5" />
                         </div>
                         <div>
-                           <span className="text-lg font-black block leading-none text-slate-900">{gamificationData.hp}%</span>
-                           <span className="text-xs text-slate-600 font-medium">Vitalidad</span>
+                           <span className="text-lg font-mono font-bold tabular-nums block leading-none text-[#14171F]">{gamificationData.hp}%</span>
+                           <span className="text-xs text-[#6E7687] font-medium">Vitalidad</span>
                         </div>
                      </div>
                   </div>
@@ -196,33 +198,33 @@ export default function StudentDashboard() {
       )}
 
       {/* Classes Section */}
-      <div className="space-y-5">
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Mis Materias</h3>
-          <span className="text-slate-400 font-medium text-xs">{classes.length} Clases Activas</span>
+          <h3 className="text-xl sm:text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">Mis Materias</h3>
+          <span className="text-[#6E7687] font-mono font-semibold text-xs tabular-nums">{classes.length} Clases Activas</span>
         </div>
 
         {classes.length === 0 ? (
-          <div className="apple-card rounded-3xl py-20 text-center border-2 border-dashed border-slate-200">
-            <BookOpen className="w-12 h-12 mx-auto mb-4 text-slate-300" />
-            <h3 className="text-lg font-semibold text-slate-600">No estás inscripto en ninguna clase</h3>
-            <p className="text-slate-400 text-sm mt-1">Espera a que un docente te agregue para comenzar tu aventura.</p>
+          <div className="bg-white rounded-2xl py-16 text-center border-2 border-dashed border-[#D5D0BC]">
+            <BookOpen className="w-11 h-11 mx-auto mb-3 text-[#D5D0BC]" />
+            <h3 className="text-base font-['Bricolage_Grotesque'] font-bold text-[#14171F]">No estás inscripto en ninguna clase</h3>
+            <p className="text-[#6E7687] text-sm mt-1">Espera a que un docente te agregue para comenzar tu aventura.</p>
           </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {classes.map((c) => (
               <Link key={c.id} to={`/student/class/${c.id}`} className="group block">
-                <div className="apple-card rounded-3xl p-6 h-full transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.99] flex flex-col justify-between">
+                <div className="bg-white rounded-2xl p-5 sm:p-6 h-full border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:border-[#3730A3] hover:shadow-[0_6px_16px_rgba(20,23,31,0.07)] hover:-translate-y-0.5 flex flex-col justify-between">
                   <div>
-                    <div className="bg-blue-50 border border-blue-100 text-blue-600 w-12 h-12 rounded-2xl flex items-center justify-center mb-5 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300 shadow-sm">
+                    <div className="bg-[#EEF2FF] border border-[#C7D2FE] text-[#3730A3] w-11 h-11 rounded-xl flex items-center justify-center mb-4 group-hover:bg-[#3730A3] group-hover:text-white transition-colors duration-200">
                       <BookOpen className="w-5 h-5" />
                     </div>
-                    <h3 className="text-xl font-bold text-slate-900 leading-snug mb-1 group-hover:text-blue-600 transition-colors tracking-tight">{c.name}</h3>
-                    <p className="text-slate-400 font-medium text-xs mb-6">Docente: {c.profiles?.full_name}</p>
+                    <h3 className="text-lg font-['Bricolage_Grotesque'] font-bold text-[#14171F] leading-snug mb-1 group-hover:text-[#3730A3] transition-colors tracking-tight">{c.name}</h3>
+                    <p className="text-[#6E7687] font-medium text-xs mb-5">Docente: {c.profiles?.full_name}</p>
                   </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                     <span className="text-xs font-semibold text-blue-600 bg-blue-50/80 border border-blue-200/50 px-2.5 py-1 rounded-full">En Curso</span>
-                     <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center group-hover:bg-blue-600 transition-colors">
+                  <div className="flex items-center justify-between pt-3 border-t border-[#E2DEC9]">
+                     <span className="text-[11px] font-semibold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 rounded-full">En Curso</span>
+                     <div className="w-8 h-8 rounded-lg bg-[#14171F] text-white flex items-center justify-center group-hover:bg-[#3730A3] transition-colors">
                         <ArrowRight className="w-4 h-4" />
                      </div>
                   </div>
@@ -235,12 +237,12 @@ export default function StudentDashboard() {
 
       {/* Logros Detallados */}
       {gamificationData && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-              <Award className="w-5 h-5 text-amber-500" /> Mis Logros
+            <h3 className="text-xl sm:text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight flex items-center gap-2.5">
+              <Award className="w-5 h-5 text-[#D97706]" /> Mis Logros
             </h3>
-            <span className="text-slate-400 font-medium text-xs">
+            <span className="text-[#6E7687] font-mono font-semibold text-xs tabular-nums">
               {gamificationData.unlockedBadges.filter(b => b.unlocked).length} / {Object.keys(BADGE_DEFS).length} Desbloqueados
             </span>
           </div>
@@ -254,26 +256,26 @@ export default function StudentDashboard() {
               return (
                 <div 
                   key={key}
-                  className={`apple-card relative p-5 rounded-3xl transition-all duration-300 ${
+                  className={`relative p-4 sm:p-5 rounded-2xl border transition-[opacity,border-color] duration-200 ${
                     isUnlocked 
-                      ? 'bg-gradient-to-br from-amber-50/70 to-yellow-50/50 border-amber-200/80 shadow-sm' 
-                      : 'opacity-60 bg-white/60'
+                      ? 'bg-[#FFFBEB] border-[#FDE68A]' 
+                      : 'bg-[#F6F5F0] border-[#E2DEC9] opacity-60'
                   }`}
                 >
-                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center mb-3 shadow-sm ${
-                    isUnlocked ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-400'
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${
+                    isUnlocked ? 'bg-[#D97706] text-white' : 'bg-[#EFECE4] text-[#6E7687]'
                   }`}>
                     {isUnlocked ? <BadgeIcon className="w-5 h-5" /> : <Lock className="w-4 h-4" />}
                   </div>
-                  <h4 className={`font-semibold text-sm mb-1 leading-snug ${isUnlocked ? 'text-amber-950' : 'text-slate-500'}`}>
+                  <h4 className={`font-['Bricolage_Grotesque'] font-bold text-sm mb-1 leading-snug ${isUnlocked ? 'text-[#92400E]' : 'text-[#475063]'}`}>
                     {badge.label}
                   </h4>
-                  <p className={`text-xs font-normal leading-relaxed ${isUnlocked ? 'text-amber-800/80' : 'text-slate-400'}`}>
+                  <p className={`text-xs font-normal leading-relaxed ${isUnlocked ? 'text-[#B45309]' : 'text-[#6E7687]'}`}>
                     {badge.req}
                   </p>
                   {isUnlocked && (
-                    <div className="absolute top-4 right-4">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    <div className="absolute top-3.5 right-3.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#059669]" />
                     </div>
                   )}
                 </div>

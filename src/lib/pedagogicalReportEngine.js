@@ -45,10 +45,25 @@ export function generatePedagogicalFeedback({
   attStatus = "present",
   className = "",
 }) {
-  const validScores = criteriaScores.filter((c) => c.score !== null && c.score !== undefined);
-  const totalScore = validScores.reduce((sum, c) => sum + Number(c.score), 0);
-  const maxPossible = validScores.reduce((sum, c) => sum + Number(c.max_score || 10), 0);
-  const pct = maxPossible > 0 ? (totalScore / maxPossible) * 100 : 70;
+  const validScores = criteriaScores.filter(
+    (c) => c.score !== null && c.score !== undefined && String(c.score).trim() !== "" && !Number.isNaN(Number(c.score))
+  );
+  // Promedio equitativo por categoría activa en escala 0-100%
+  const buckets = { class: [], assignment: [], exam: [] };
+  validScores.forEach((c) => {
+    const type = c.type || getCriteriaType(c.name);
+    const max = Number(c.max_score) > 0 ? Number(c.max_score) : 10;
+    const normPct = (Number(c.score) / max) * 100;
+    if (buckets[type]) buckets[type].push(normPct);
+    else buckets.class.push(normPct);
+  });
+  const activeBucketMeans = Object.values(buckets)
+    .filter((arr) => arr.length > 0)
+    .map((arr) => arr.reduce((a, b) => a + b, 0) / arr.length);
+  const pct =
+    activeBucketMeans.length > 0
+      ? activeBucketMeans.reduce((a, b) => a + b, 0) / activeBucketMeans.length
+      : 70;
 
   // 1. Diagnóstico general
   let apertura = "";
@@ -108,24 +123,46 @@ export function generatePedagogicalFeedback({
  */
 export function getCriteriaType(criteriaName = "") {
   if (!criteriaName) return "class";
-  const lower = criteriaName.toLowerCase().trim();
+  const lower = String(criteriaName).toLowerCase().trim();
 
-  if (lower.startsWith("[examen]") || lower.startsWith("[parcial]") || lower.startsWith("[evaluacion]") || lower.startsWith("[evaluación]")) {
+  // 1. Etiquetas explícitas [Examen], [TP], [Clase] tienen máxima prioridad
+  if (
+    lower.startsWith("[examen]") ||
+    lower.startsWith("[parcial]") ||
+    lower.startsWith("[evaluacion]") ||
+    lower.startsWith("[evaluación]")
+  ) {
     return "exam";
   }
-  if (lower.startsWith("[tp]") || lower.startsWith("[practico]") || lower.startsWith("[práctico]") || lower.startsWith("[trabajo practico]") || lower.startsWith("[trabajo práctico]")) {
+  if (
+    lower.startsWith("[tp]") ||
+    lower.startsWith("[practico]") ||
+    lower.startsWith("[práctico]") ||
+    lower.startsWith("[trabajo practico]") ||
+    lower.startsWith("[trabajo práctico]")
+  ) {
     return "assignment";
   }
   if (lower.startsWith("[clase]") || lower.startsWith("[diario]")) {
     return "class";
   }
 
-  // Automatic keyword matching
-  if (/(\bexamen\b|\bparcial\b|\bevaluaci[oó]n\b|\bprueba\b|\boral\b|\btest\b|\brecuperatorio\b)/i.test(lower)) {
-    return "exam";
-  }
-  if (/(\btp\b|\btrabajo\s*pr[aá]ctico\b|\bpr[aá]ctico\b|\bproyecto\b|\bentrega\b|\blaboratorio\b|\binforme\b)/i.test(lower)) {
+  // 2. Trabajos prácticos (incluye TP1, TP 2, TP°3, TPN1, TP Evaluativo, Guía, Entrega, Proyecto, Informe, Laboratorio)
+  if (
+    /(\btp(?:\s*(?:n[°º]?|[°º])?\s*\d+|\d+)?\b|\btpn\d+\b|\btrabajo\s*pr[aá]ctico\b|\bpr[aá]ctico\b|\bproyecto\b|\bentrega\b|\blaboratorio\b|\binforme\b|\bgu[ií]a\b)/i.test(
+      lower
+    )
+  ) {
     return "assignment";
+  }
+
+  // 3. Exámenes / Evaluaciones formales
+  if (
+    /(\bexamen\b|\bex[aá]menes\b|\bparcial\b|\bevaluaci[oó]n\b|\bprueba\b|\boral\b|\btest\b|\brecuperatorio\b|\bcoloquio\b|\bintegrador\b)/i.test(
+      lower
+    )
+  ) {
+    return "exam";
   }
 
   return "class";

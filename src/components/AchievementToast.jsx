@@ -9,7 +9,7 @@ const COLORS = {
   "text-orange-500":  { bg: "bg-orange-900/80",  border: "border-orange-500/50",ring: "from-orange-500 to-amber-400" },
   "text-red-500":     { bg: "bg-red-900/80",     border: "border-red-500/50",   ring: "from-red-500 to-rose-400" },
   "text-yellow-500":  { bg: "bg-yellow-900/80",  border: "border-yellow-400/50",ring: "from-yellow-500 to-amber-300" },
-  "text-purple-500":  { bg: "bg-purple-900/80",  border: "border-purple-500/50",ring: "from-purple-500 to-violet-400" },
+  "text-purple-500":  { bg: "bg-[#14171F]",      border: "border-[#3730A3]/60", ring: "from-[#3730A3] to-amber-400" },
   "text-emerald-500": { bg: "bg-emerald-900/80", border: "border-emerald-500/50",ring:"from-emerald-500 to-teal-400" },
   "text-rose-500":    { bg: "bg-rose-900/80",    border: "border-rose-500/50",  ring: "from-rose-500 to-pink-400" },
   "text-cyan-500":    { bg: "bg-cyan-900/80",    border: "border-cyan-500/50",  ring: "from-cyan-500 to-sky-400" },

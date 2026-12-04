@@ -3,8 +3,7 @@ import { supabase } from "../lib/supabase";
 import { useNavigate, Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import { GraduationCap, Mail, Lock, ArrowRight, Loader2, UserPlus, Sun, Moon, Sparkles } from "lucide-react";
-import { useTheme } from "../providers/ThemeProvider";
+import { GraduationCap, Mail, Lock, ArrowRight, Loader2, UserPlus, ArrowLeft } from "lucide-react";
 import { useToast } from "../providers/ToastProvider";
 
 export default function Login() {
@@ -12,7 +11,6 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
 
   const handleLogin = async (e) => {
@@ -25,106 +23,101 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 relative overflow-hidden font-sans">
-      {/* Animated Gradient Background */}
-      <div className="absolute inset-0 -z-10 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-blue-200/40 blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50vw] h-[50vw] bg-indigo-200/40 blur-[120px] rounded-full" />
-      </div>
-
-      <div className="w-full max-w-md relative animate-in fade-in zoom-in-95 duration-300">
-        {/* Logo Section */}
-        <div className="text-center mb-8">
-          <div className="relative inline-block mb-4 mt-6">
-            <div className="relative p-6 rounded-[2.5rem] bg-gradient-to-br from-blue-600 to-indigo-600 shadow-xl shadow-blue-500/20 inline-flex items-center justify-center">
-              <GraduationCap className="w-12 h-12 text-white" />
-            </div>
+    <div className="min-h-screen technical-grid-bg flex flex-col justify-between p-4 sm:p-6">
+      <header className="max-w-md w-full mx-auto flex items-center justify-between pt-2">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#E2DEC9] text-xs font-semibold text-[#475063] hover:text-[#14171F] hover:bg-[#FBF9F5] transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Volver al Terminal</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-[#3730A3] flex items-center justify-center text-white">
+            <GraduationCap className="w-4 h-4" />
           </div>
-          
-          <h1 className="text-4xl font-['Outfit'] font-black text-slate-900 tracking-tight">
-            NOTYX <span className="text-blue-600">EDU</span>
-          </h1>
-          
-          <p className="font-['DM_Sans'] font-bold text-xs mt-2 tracking-[0.2em] uppercase text-slate-400">
-            Acceso a la Plataforma
-          </p>
+          <span className="font-['Bricolage_Grotesque'] font-extrabold text-sm text-[#14171F]">Notyx Edu</span>
         </div>
+      </header>
 
-        {/* Login Card - Glassmorphism */}
-        <Card className="rounded-[2.5rem] border border-slate-200/80 shadow-2xl shadow-slate-900/5 bg-white/95 backdrop-blur-2xl overflow-hidden">
-          {/* Gradient top bar */}
-          <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600" />
-          
-          <CardHeader className="text-center pt-8 pb-3 px-8">
-            <CardTitle className="text-2xl font-['Outfit'] font-black text-slate-900">
-              Iniciar Sesión
+      <main className="w-full max-w-md mx-auto my-auto py-8 animate-in fade-in duration-300">
+        <Card className="rounded-2xl border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] bg-white overflow-hidden">
+          <CardHeader className="pt-7 pb-5 px-6 sm:px-8 border-b border-[#EFECE4]">
+            <CardTitle className="text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F]">
+              Acceso Docente
             </CardTitle>
-            <CardDescription className="font-medium text-slate-500 text-xs mt-1">
-              Ingresá tus credenciales de docente para continuar
+            <CardDescription className="font-medium text-[#475063] text-sm mt-1">
+              Ingresá tus credenciales para abrir tu consola de clases y actas.
             </CardDescription>
           </CardHeader>
-          
-          <CardContent className="px-8 pb-8">
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-black uppercase tracking-wider text-slate-500 px-1">Correo Electrónico</label>
-                  <div className="input-wrapper group">
-                    <Mail className="input-icon w-4 h-4 text-slate-400" />
-                    <input 
-                      type="email" 
-                      placeholder="docente@escuela.edu" 
-                      required 
-                      value={email} 
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="input input-with-icon h-12 text-sm font-bold text-slate-800 bg-slate-50 border-slate-200 focus:border-blue-600 focus:bg-white" 
-                    />
-                  </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-black uppercase tracking-wider text-slate-500 px-1">Contraseña</label>
-                  <div className="input-wrapper group">
-                    <Lock className="input-icon w-4 h-4 text-slate-400" />
-                    <input 
-                      type="password" 
-                      placeholder="••••••••" 
-                      required 
-                      value={password} 
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="input input-with-icon h-12 text-sm font-bold text-slate-800 bg-slate-50 border-slate-200 focus:border-blue-600 focus:bg-white" 
-                    />
-                  </div>
+          <CardContent className="px-6 sm:px-8 py-6 space-y-5">
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="label">Correo Electrónico</label>
+                <div className="input-wrapper group">
+                  <Mail className="input-icon" />
+                  <input
+                    type="email"
+                    placeholder="docente@escuela.edu"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="input input-with-icon"
+                  />
                 </div>
               </div>
 
-              <Button type="submit" disabled={loading} className="w-full h-13 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-lg shadow-slate-900/10 active:scale-[0.98]">
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><span>Ingresar al Sistema</span> <ArrowRight className="w-4 h-4 text-blue-400" /></>}
+              <div className="space-y-1.5">
+                <label className="label">Contraseña</label>
+                <div className="input-wrapper group">
+                  <Lock className="input-icon" />
+                  <input
+                    type="password"
+                    placeholder="••••••••"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="input input-with-icon"
+                  />
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full h-11 rounded-xl bg-[#3730A3] hover:bg-[#312E81] text-white font-bold text-sm gap-2 mt-2"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>Ingresar a la Consola</span> <ArrowRight className="w-4 h-4" /></>}
               </Button>
             </form>
 
-            <div className="mt-6 pt-5 border-t border-slate-100 flex flex-col items-center gap-3">
-              <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">¿No tenés cuenta o sos tutor?</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+            <div className="pt-5 border-t border-[#EFECE4] space-y-3">
+              <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#6E7687] text-center">
+                Otras opciones de ingreso
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <Link to="/register" className="w-full">
-                  <Button variant="secondary" className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider gap-2 bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">
-                    <UserPlus className="w-4 h-4 text-blue-600" /> Crear Cuenta
+                  <Button variant="secondary" className="w-full h-10 rounded-xl font-bold text-xs gap-1.5 bg-[#EEF2FF] text-[#312E81] border-[#C7D2FE] hover:bg-[#E0E7FF]">
+                    <UserPlus className="w-3.5 h-3.5 text-[#3730A3]" /> Crear Cuenta
                   </Button>
                 </Link>
                 <Link to="/tutor" className="w-full">
-                  <Button variant="secondary" className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
-                    <GraduationCap className="w-4 h-4 text-emerald-600" /> Portal Tutores
+                  <Button variant="secondary" className="w-full h-10 rounded-xl font-bold text-xs gap-1.5 bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0] hover:bg-[#D1FAE5]">
+                    <GraduationCap className="w-3.5 h-3.5 text-[#059669]" /> Portal Familias
                   </Button>
                 </Link>
               </div>
             </div>
           </CardContent>
         </Card>
+      </main>
 
-        <p className="mt-6 text-center text-[10px] font-bold text-slate-400 uppercase tracking-[0.25em] flex items-center justify-center gap-1.5">
-          <Sparkles className="w-3 h-3 text-blue-500" /> Notyx Edu Plataforma Académica
+      <footer className="max-w-md w-full mx-auto text-center pb-2">
+        <p className="text-[11px] font-mono text-[#6E7687]">
+          NOTYX EDU · PLATAFORMA ACADÉMICA
         </p>
-      </div>
+      </footer>
     </div>
   );
 }

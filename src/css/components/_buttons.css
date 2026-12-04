@@ -1,86 +1,82 @@
-/* === Buttons === */
+/* === Buttons - Tactile Academic Console === */
 @layer components {
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--primitive-spacing-2);
-    font-family: 'DM Sans', sans-serif;
+    gap: 0.5rem;
+    font-family: var(--primitive-font-body);
     font-weight: 600;
-    border-radius: var(--primitive-radius-lg);
-    transition: all var(--primitive-transition-normal);
+    border-radius: 0.75rem;
+    transition-property: transform, background-color, border-color, box-shadow, color;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
-    border: none;
+    border: 1px solid transparent;
     outline: none;
   }
 
-  .btn-sm { height: 2.5rem; padding: 0 var(--primitive-spacing-4); font-size: var(--primitive-font-size-sm); }
-  .btn-md { height: 3rem; padding: 0 var(--primitive-spacing-5); font-size: var(--primitive-font-size-base); }
-  .btn-lg { height: 3.5rem; padding: 0 var(--primitive-spacing-6); font-size: var(--primitive-font-size-lg); border-radius: var(--primitive-radius-xl); }
-  .btn-icon { width: 2.5rem; height: 2.5rem; padding: 0; border-radius: var(--primitive-radius-md); }
+  .btn-sm { height: 2.25rem; padding: 0 0.875rem; font-size: 0.8125rem; border-radius: 0.625rem; }
+  .btn-md { height: 2.625rem; padding: 0 1.125rem; font-size: 0.875rem; border-radius: 0.75rem; }
+  .btn-lg { height: 3rem; padding: 0 1.5rem; font-size: 0.9375rem; border-radius: 0.75rem; }
+  .btn-icon { width: 2.375rem; height: 2.375rem; padding: 0; border-radius: 0.625rem; }
 
-  /* Primary Glass */
+  /* Primary Academic Indigo Tactile Key */
   .btn-primary {
-    background: linear-gradient(135deg, hsl(var(--button-primary-bg)), hsl(270 70% 60%));
-    color: white;
-    box-shadow: var(--button-primary-shadow);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid hsl(0 0% 100% / 0.1);
+    background-color: #3730A3;
+    color: #FFFFFF;
+    border: 1px solid #2E278F;
+    box-shadow: 0 1px 2px rgba(20, 23, 31, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
-
   .btn-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 30px rgb(162 95 255 / 0.4);
+    background-color: #312E81;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 48, 163, 0.22);
   }
-
   .btn-primary:active { transform: translateY(0) scale(0.98); }
 
-  /* Destructive */
+  /* Destructive Crimson Signal */
   .btn-destructive {
-    background: linear-gradient(135deg, hsl(var(--color-error)), hsl(350 60% 55%));
-    color: white;
-    box-shadow: 0 4px 20px hsl(var(--color-error) / 0.35);
+    background-color: #DC2626;
+    color: #FFFFFF;
+    border: 1px solid #B91C1C;
+    box-shadow: 0 1px 2px rgba(20, 23, 31, 0.12);
   }
   .btn-destructive:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 30px hsl(var(--color-error) / 0.4);
+    background-color: #B91C1C;
+    transform: translateY(-1px);
   }
   .btn-destructive:active { transform: translateY(0) scale(0.98); }
 
-  /* Secondary Glass */
+  /* Secondary Tactile Plaque */
   .btn-secondary {
-    background: var(--glass-bg);
-    color: hsl(var(--color-text-primary));
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--primitive-shadow-glass-sm);
+    background-color: #FFFFFF;
+    color: #14171F;
+    border: 1px solid #E2DEC9;
+    box-shadow: 0 1px 2px rgba(20, 23, 31, 0.04);
   }
-
   .btn-secondary:hover {
-    background: var(--glass-bg-light);
-    border-color: hsl(var(--color-primary) / 0.2);
-    transform: translateY(-1px);
+    background-color: #FBF9F5;
+    border-color: #C7C0A9;
   }
+  .btn-secondary:active { transform: scale(0.98); }
 
   /* Ghost */
   .btn-ghost {
-    background: transparent;
-    color: hsl(var(--color-text-secondary));
+    background-color: transparent;
+    color: #475063;
   }
-
   .btn-ghost:hover {
-    background: hsl(var(--color-bg-secondary));
-    color: hsl(var(--color-text-primary));
+    background-color: #EFECE4;
+    color: #14171F;
   }
 
   /* Link */
   .btn-link {
     background: transparent;
-    color: hsl(var(--color-primary));
+    color: #3730A3;
     font-weight: 600;
     padding: 0;
     height: auto;
@@ -88,29 +84,24 @@
     text-decoration: underline;
     text-underline-offset: 4px;
   }
-  .btn-link:hover {
-    color: hsl(var(--color-accent));
-  }
+  .btn-link:hover { color: #2B3A67; }
 
-  /* Disabled */
   .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
 
-  /* Loading */
   .btn-loading { position: relative; color: transparent; pointer-events: none; }
   .btn-loading::after {
     content: "";
     position: absolute;
-    width: 1.25em;
-    height: 1.25em;
+    width: 1.125em;
+    height: 1.125em;
     border: 2px solid currentColor;
     border-right-color: transparent;
     border-radius: 50%;
     animation: spin 0.75s linear infinite;
   }
 
-  /* Focus visible */
   .btn:focus-visible {
-    outline: 2px solid hsl(var(--color-primary));
+    outline: 2px solid #3730A3;
     outline-offset: 2px;
   }
 }

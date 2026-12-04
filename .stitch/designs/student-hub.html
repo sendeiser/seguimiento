@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;700;800&amp;family=JetBrains+Mono:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { theme: { extend: { colors: { surface: '#F6F5F0', 'surface-container-low': '#EFECE4', 'surface-container': '#E7E4DC', 'surface-bright': '#FFFFFF', outline: '#E2DEC9', 'outline-variant': '#D5D0BA', 'on-surface': '#14171F', 'on-surface-variant': '#5A6072', primary: '#3730A3', 'on-primary': '#FFFFFF', 'primary-container': '#E0E7FF', 'on-primary-container': '#1E1B4B', secondary: '#059669', 'on-secondary': '#FFFFFF', 'secondary-container': '#D1FAE5', 'on-secondary-container': '#064E3B', tertiary: '#D97706', 'on-tertiary': '#FFFFFF', error: '#DC2626', 'on-error': '#FFFFFF' }, fontFamily: { headline: ['"Bricolage Grotesque"', 'sans-serif'], body: ['"Plus Jakarta Sans"', 'sans-serif'], mono: ['"JetBrains Mono"', 'monospace'] } } } };</script><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#F6F5F0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body text-on-surface flex flex-col min-h-screen"><header class="fixed top-0 inset-x-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_12px_rgba(20,23,31,0.03)] pt-safe"><div class="h-14 px-4 flex items-center justify-between"><div class="flex items-center gap-2 min-w-0 pr-2"><span class="material-symbols-outlined text-[18px] text-primary shrink-0">school</span><div class="flex flex-col truncate"><span class="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none">NOTYX // CONSOLE</span><span class="text-xs font-headline font-bold text-on-surface truncate leading-tight">Overview Ledger</span></div></div><div class="flex items-center gap-2 shrink-0"><button aria-label="Notifications" class="relative w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-error ring-2 ring-surface"></span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex flex-col relative w-full pt-14 pb-20 bg-surface"><div class="flex flex-col w-full pb-8">
+<!-- Dynamic Styles for Guilloche/Tactile Details without full style tag violation: inline classes + SVGs -->
+<!-- 1. Header Compacto de Materia y Saldo Numismático -->
+<section class="px-4 py-3 bg-surface-container-low flex flex-col gap-2.5">
+<div class="flex items-center justify-between gap-2">
+<!-- Materia Activa -->
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="text-[10px] font-mono font-semibold text-primary uppercase tracking-wider">[HIS-302]</span>
+<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-medium bg-primary-container text-on-primary-container">
+            Período Regular 2025-I
+          </span>
+</div>
+<h1 class="text-sm font-headline font-bold text-on-surface truncate mt-0.5">
+          Semiótica del Discurso Visual
+        </h1>
+</div>
+<!-- Chip Moneda Táctil Numismática -->
+<div class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 shadow-sm border border-amber-200/80 cursor-pointer active:scale-95 transition-transform" id="coin-badge">
+<span class="text-xs">🪙</span>
+<div class="flex flex-col items-end leading-none">
+<span class="text-[9px] font-mono text-tertiary uppercase tracking-tight font-semibold">Notyx Coins</span>
+<span class="font-mono text-xs font-bold text-amber-800 tracking-tight">1,450 NC</span>
+</div>
+</div>
+</div>
+<!-- Selector Segmentado Táctil -->
+<div class="grid grid-cols-3 p-1 rounded-xl bg-surface-container gap-1 text-center font-headline text-xs font-semibold select-none">
+<button class="py-1.5 px-2 rounded-lg bg-surface-bright text-primary shadow-[0_1px_3px_rgba(0,0,0,0.06)] flex items-center justify-center gap-1 transition-all">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">insights</span>
+        Progreso
+      </button>
+<button class="py-1.5 px-2 rounded-lg text-on-surface-variant hover:text-on-surface flex items-center justify-center gap-1 transition-all">
+<span class="material-symbols-outlined text-[15px]">storefront</span>
+        Bazar
+      </button>
+<button class="py-1.5 px-2 rounded-lg text-on-surface-variant hover:text-on-surface flex items-center justify-center gap-1 transition-all">
+<span class="material-symbols-outlined text-[15px]">swords</span>
+        Arena
+      </button>
+</div>
+</section>
+<div class="px-4 flex flex-col gap-4 mt-3">
+<!-- 2. Dossier del Estudiante & Carta Coleccionable 3D Táctil -->
+<div class="relative w-full rounded-2xl p-4 bg-surface-bright shadow-[0_4px_20px_-4px_rgba(20,23,31,0.08)] border border-outline overflow-hidden transition-all duration-300 hover:shadow-lg" id="credential-card">
+<!-- Guilloché sutil de fondo / Holograma perimetral en SVG -->
+<svg class="absolute inset-0 w-full h-full opacity-5 pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern height="40" id="guilloche" patternunits="userSpaceOnUse" width="40">
+<circle cx="20" cy="20" fill="none" r="18" stroke="#3730A3" stroke-width="0.8"></circle>
+<path d="M0 20 Q10 0 20 20 T40 20" fill="none" stroke="#059669" stroke-width="0.5"></path>
+<path d="M20 0 Q40 10 20 20 T20 40" fill="none" stroke="#D97706" stroke-width="0.5"></path>
+</pattern>
+</defs>
+<rect fill="url(#guilloche)" height="100%" width="100%"></rect>
+</svg>
+<!-- Holographic Accent Tape Top Right -->
+<div class="absolute -top-6 -right-6 w-16 h-16 bg-gradient-to-br from-indigo-300/40 via-emerald-200/50 to-amber-200/40 rotate-45 pointer-events-none blur-[1px]"></div>
+<div class="relative z-10 flex flex-col gap-3">
+<!-- Top Row Credencial: Rango & Matrícula -->
+<div class="flex items-center justify-between pb-2.5 border-b border-outline">
+<div class="flex items-center gap-1.5">
+<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-indigo-50 text-primary border border-indigo-200">
+<span class="material-symbols-outlined text-[13px]">military_tech</span>
+</span>
+<div class="flex flex-col">
+<span class="text-[9px] font-mono uppercase tracking-wider text-on-surface-variant font-medium">Credencial de Honor</span>
+<span class="text-[11px] font-headline font-bold text-primary tracking-tight">Rango: Académico Diamante I</span>
+</div>
+</div>
+<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant">
+            MATR. #ST-8942
+          </span>
+</div>
+<!-- Perfil Principal & Nivel -->
+<div class="flex items-center gap-3">
+<div class="relative shrink-0">
+<div class="w-14 h-14 rounded-xl overflow-hidden shadow-inner border border-outline-variant bg-surface-container-low relative">
+<img class="w-full h-full object-cover" data-alt="Portrait photo of a young university male student with thoughtful academic look, warm natural studio lighting, soft beige background, wearing a collegiate dark navy sweater, high fidelity editorial aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAnRBGr7U5kneDf8pk6AesTTmR1sY0LfvpwwVBSgMJpmNueF1xy1Kq9LnuGhG8kRPfUkqSvnoBzqpOXSz62396mur7EYfU46ArMylpU3wJsVvfr7Vg5qvKtj6Hyn0eK9KeSI7_rNeKG_EzPi8tKSdc0WWoTyRv0hvvx7qDT51GsTUtmq3euqOxrlqXE_fPVemHnis0mFzJCLEIVkkr_oVEMQS8PDPybljs26l-t24TK3gLzUiR1R5_4mJwlN09bMA"/>
+</div>
+<div class="absolute -bottom-1 -right-1 px-1.5 py-0.5 bg-primary text-on-primary rounded text-[9px] font-mono font-bold tracking-tight shadow">
+              LV.28
+            </div>
+</div>
+<div class="flex flex-col min-w-0 flex-1">
+<h2 class="text-sm font-headline font-bold text-on-surface truncate">Nicolás V. Albarracín</h2>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="material-symbols-outlined text-[13px] text-tertiary">workspace_premium</span>
+<span class="text-[11px] font-body text-on-surface-variant truncate font-medium">Maestro de Fuentes Primarias</span>
+</div>
+<!-- Racha de Asistencia Sello -->
+<div class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/70 text-amber-900 w-fit">
+<span class="text-[11px]">🔥</span>
+<span class="text-[10px] font-mono font-semibold">14 Días Seguidos</span>
+<span class="text-[9px] font-mono font-bold text-tertiary bg-amber-100/80 px-1 rounded ml-0.5">x1.5 XP</span>
+</div>
+</div>
+</div>
+<!-- Barra XP Grabada Inset -->
+<div class="mt-1 flex flex-col gap-1.5 p-2.5 rounded-xl bg-surface-container-low border border-outline-variant/60 shadow-inner">
+<div class="flex items-center justify-between text-[10px] font-mono">
+<span class="text-on-surface-variant flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              Progreso de Rango
+            </span>
+<span class="font-bold text-on-surface font-mono">3,850 <span class="font-normal text-on-surface-variant">/ 5,000 XP</span></span>
+</div>
+<!-- Progress Inset Groove -->
+<div class="w-full h-2.5 bg-surface-container rounded-full overflow-hidden p-0.5 shadow-inner">
+<div class="h-full rounded-full bg-gradient-to-r from-primary via-indigo-600 to-secondary transition-all duration-500 relative" style="width: 77%;">
+<div class="absolute inset-0 bg-white/20 animate-pulse"></div>
+</div>
+</div>
+<div class="flex justify-between items-center text-[9px] font-mono text-on-surface-variant mt-0.5">
+<span>77% Consolidado</span>
+<span class="text-primary font-semibold">+450 XP para Nivel 29</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. Cuadrícula de Métricas Gamificadas Rápidas -->
+<div class="grid grid-cols-2 gap-3">
+<!-- Misiones Semanales -->
+<div class="bg-surface-bright rounded-2xl p-3.5 border border-outline shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-on-surface-variant">Misiones</span>
+<span class="material-symbols-outlined text-[16px] text-primary">assignment_turned_in</span>
+</div>
+<div class="mt-2">
+<div class="flex items-baseline gap-1">
+<span class="text-xl font-headline font-bold text-on-surface">3<span class="text-sm font-normal text-on-surface-variant">/4</span></span>
+<span class="text-[10px] font-mono text-secondary font-semibold">75%</span>
+</div>
+<p class="text-[11px] font-body text-on-surface-variant mt-0.5 leading-snug">Entregas a término</p>
+</div>
+<div class="mt-2 pt-2 border-t border-outline flex items-center justify-between text-[9px] font-mono text-tertiary">
+<span>Bonus semanal:</span>
+<span class="font-bold text-amber-800">+250 NC</span>
+</div>
+</div>
+<!-- Posición en Cátedra -->
+<div class="bg-surface-bright rounded-2xl p-3.5 border border-outline shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-[10px] font-mono font-semibold uppercase tracking-wider text-on-surface-variant">Posición</span>
+<span class="material-symbols-outlined text-[16px] text-tertiary">leaderboard</span>
+</div>
+<div class="mt-2">
+<div class="flex items-baseline gap-1.5">
+<span class="text-xl font-headline font-bold text-primary">#2</span>
+<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">Top 5%</span>
+</div>
+<p class="text-[11px] font-body text-on-surface-variant mt-0.5 leading-snug">De 36 estudiantes</p>
+</div>
+<div class="mt-2 pt-2 border-t border-outline flex items-center justify-between text-[9px] font-mono text-on-surface-variant">
+<span>Cátedra HIS-302</span>
+<span class="text-secondary font-semibold">▲ +1 puesto</span>
+</div>
+</div>
+</div>
+<!-- 4. Historial de Evaluaciones y Calificaciones (Libro Ledger) -->
+<div class="bg-surface-bright rounded-2xl border border-outline shadow-sm overflow-hidden">
+<!-- Ledger Header Plaque -->
+<div class="px-4 py-3 bg-surface-container-low border-b border-outline flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[17px] text-primary">receipt_long</span>
+<div>
+<h3 class="text-xs font-headline font-bold text-on-surface uppercase tracking-wide">Libro Ledger de Calificaciones</h3>
+<p class="text-[10px] font-mono text-on-surface-variant">Acta académica oficial evaluativa</p>
+</div>
+</div>
+<!-- Promedio Ponderado Highlight -->
+<div class="flex flex-col items-end">
+<span class="text-[9px] font-mono text-on-surface-variant uppercase">Promedio</span>
+<span class="font-mono text-sm font-bold text-primary tracking-tight">9.42 <span class="text-[10px] font-normal text-on-surface-variant">/ 10</span></span>
+</div>
+</div>
+<!-- Ledger Rows -->
+<div class="divide-y divide-outline">
+<!-- Evaluacion 1 -->
+<div class="p-3.5 flex items-center justify-between gap-3 hover:bg-surface-container-low/50 transition-colors">
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<h4 class="text-xs font-headline font-bold text-on-surface truncate">Parcial I: Ensayo Semiótico</h4>
+</div>
+<p class="text-[10px] font-mono text-on-surface-variant mt-0.5 pl-3">22 Feb 2025 • Folio #088-A</p>
+</div>
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-50 text-secondary border border-emerald-200">
+              Sobresaliente
+            </span>
+<div class="text-right">
+<div class="font-mono text-sm font-bold text-on-surface">9.8</div>
+<div class="font-mono text-[9px] text-primary font-medium">+120 XP</div>
+</div>
+</div>
+</div>
+<!-- Evaluacion 2 -->
+<div class="p-3.5 flex items-center justify-between gap-3 hover:bg-surface-container-low/50 transition-colors">
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<h4 class="text-xs font-headline font-bold text-on-surface truncate">Práctica de Campo: Iconografía</h4>
+</div>
+<p class="text-[10px] font-mono text-on-surface-variant mt-0.5 pl-3">14 Feb 2025 • Folio #052-B</p>
+</div>
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-50 text-secondary border border-emerald-200">
+              Sobresaliente
+            </span>
+<div class="text-right">
+<div class="font-mono text-sm font-bold text-on-surface">9.5</div>
+<div class="font-mono text-[9px] text-primary font-medium">+100 XP</div>
+</div>
+</div>
+</div>
+<!-- Evaluacion 3 -->
+<div class="p-3.5 flex items-center justify-between gap-3 hover:bg-surface-container-low/50 transition-colors">
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<h4 class="text-xs font-headline font-bold text-on-surface truncate">Bitácora de Lecturas Semanales</h4>
+</div>
+<p class="text-[10px] font-mono text-on-surface-variant mt-0.5 pl-3">05 Feb 2025 • Folio #031-C</p>
+</div>
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-amber-50 text-tertiary border border-amber-200">
+              Distinguido
+            </span>
+<div class="text-right">
+<div class="font-mono text-sm font-bold text-on-surface">8.9</div>
+<div class="font-mono text-[9px] text-primary font-medium">+80 XP</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Ledger Footnote / Micro Certificación -->
+<div class="px-4 py-2 bg-surface-container-low/70 flex items-center justify-between text-[9px] font-mono text-on-surface-variant border-t border-outline">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-secondary">verified</span>
+          Firmado digitalmente por Secretaría Académica
+        </span>
+<span>ID-HASH: 7B9A2F</span>
+</div>
+</div>
+<!-- 5. Vitrina de Medallas y Sellos Físicos Desbloqueados -->
+<div class="bg-surface-bright rounded-2xl p-4 border border-outline shadow-sm flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<div>
+<h3 class="text-xs font-headline font-bold text-on-surface uppercase tracking-wide">Vitrina de Sellos &amp; Distinciones</h3>
+<p class="text-[10px] font-mono text-on-surface-variant">Insignias numismáticas del semestre</p>
+</div>
+<span class="text-[10px] font-mono font-semibold text-primary px-2 py-0.5 rounded bg-primary-container">
+          3 / 4 Activas
+        </span>
+</div>
+<!-- Medallas Grid (2x2 Táctil) -->
+<div class="grid grid-cols-2 gap-2.5 mt-1">
+<!-- Medalla 1: Oro -->
+<div class="p-2.5 rounded-xl bg-amber-50/60 border border-amber-200 flex flex-col items-center text-center relative group">
+<div class="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-400 via-amber-200 to-yellow-100 flex items-center justify-center shadow-md border-2 border-amber-300">
+<span class="material-symbols-outlined text-amber-800 text-[20px]" style="font-variation-settings: 'FILL' 1;">auto_stories</span>
+</div>
+<span class="text-[11px] font-headline font-bold text-amber-950 mt-1.5 line-clamp-1">Lexicógrafo Impecable</span>
+<span class="text-[9px] font-mono text-amber-800/90 mt-0.5">10/10 en glosario</span>
+<span class="text-[8px] font-mono uppercase tracking-wider text-amber-700 bg-amber-200/60 px-1 rounded mt-1">Sello de Oro</span>
+</div>
+<!-- Medalla 2: Plata -->
+<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col items-center text-center relative">
+<div class="w-10 h-10 rounded-full bg-gradient-to-tr from-slate-300 via-slate-100 to-white flex items-center justify-center shadow-md border-2 border-slate-300">
+<span class="material-symbols-outlined text-slate-700 text-[20px]" style="font-variation-settings: 'FILL' 1;">timer</span>
+</div>
+<span class="text-[11px] font-headline font-bold text-slate-900 mt-1.5 line-clamp-1">Puntualidad Marcial</span>
+<span class="text-[9px] font-mono text-slate-600 mt-0.5">100% Mes 1</span>
+<span class="text-[8px] font-mono uppercase tracking-wider text-slate-600 bg-slate-200/70 px-1 rounded mt-1">Sello de Plata</span>
+</div>
+<!-- Medalla 3: Bronce / Cera -->
+<div class="p-2.5 rounded-xl bg-orange-50/50 border border-orange-200 flex flex-col items-center text-center relative">
+<div class="w-10 h-10 rounded-full bg-gradient-to-tr from-orange-400 via-amber-600 to-orange-200 flex items-center justify-center shadow-md border-2 border-orange-300">
+<span class="material-symbols-outlined text-white text-[18px]">forum</span>
+</div>
+<span class="text-[11px] font-headline font-bold text-stone-900 mt-1.5 line-clamp-1">Crítico Agudo</span>
+<span class="text-[9px] font-mono text-stone-600 mt-0.5">5 debates notables</span>
+<span class="text-[8px] font-mono uppercase tracking-wider text-orange-800 bg-orange-200/60 px-1 rounded mt-1">Sello de Bronce</span>
+</div>
+<!-- Medalla 4: Bloqueada con Progreso -->
+<div class="p-2.5 rounded-xl bg-surface-container-low border border-dashed border-outline-variant flex flex-col items-center text-center relative opacity-80">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center shadow-inner border border-outline">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">lock</span>
+</div>
+<span class="text-[11px] font-headline font-bold text-on-surface-variant mt-1.5 line-clamp-1">Tesis Magistral</span>
+<div class="w-full bg-surface-container rounded-full h-1.5 mt-1.5 overflow-hidden">
+<div class="bg-primary h-full rounded-full" style="width: 60%;"></div>
+</div>
+<span class="text-[8px] font-mono text-on-surface-variant mt-1">60% Desbloqueado</span>
+</div>
+</div>
+</div>
+<!-- 6. Call to Action Táctil - Bazar & Recompensas -->
+<div class="mt-1">
+<button class="w-full p-4 rounded-2xl bg-primary text-on-primary shadow-md hover:bg-indigo-900 active:scale-[0.99] transition-all flex items-center justify-between relative overflow-hidden group">
+<!-- Shine beam effect -->
+<div class="absolute inset-0 w-1/2 h-full bg-white/10 skew-x-12 -translate-x-full group-hover:translate-x-[300%] transition-transform duration-1000 ease-out pointer-events-none"></div>
+<div class="flex items-center gap-3 text-left">
+<div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-amber-300">
+<span class="material-symbols-outlined text-[22px]">shopping_bag</span>
+</div>
+<div class="flex flex-col">
+<span class="text-xs font-headline font-bold tracking-wide text-white">Canjear en el Bazar de Recompensas</span>
+<span class="text-[10px] font-mono text-indigo-200">Exenciones de lecturas • Libros raros • Temas</span>
+</div>
+</div>
+<div class="flex items-center gap-1 pl-2">
+<span class="font-mono text-xs font-bold text-amber-300">1,450 NC</span>
+<span class="material-symbols-outlined text-[18px] text-white">chevron_right</span>
+</div>
+</button>
+</div>
+</div>
+</div>
+<script>
+  // Micro-interacción de inclinación 3D táctil en la tarjeta de honor
+  (function initCardTactileFeedback() {
+    const card = document.getElementById('credential-card');
+    const coinBadge = document.getElementById('coin-badge');
+
+    if (card) {
+      card.addEventListener('click', () => {
+        card.classList.add('ring-2', 'ring-primary/40');
+        setTimeout(() => {
+          card.classList.remove('ring-2', 'ring-primary/40');
+        }, 300);
+      });
+    }
+
+    if (coinBadge) {
+      coinBadge.addEventListener('click', () => {
+        coinBadge.classList.add('bg-amber-100');
+        setTimeout(() => {
+          coinBadge.classList.remove('bg-amber-100');
+        }, 200);
+      });
+    }
+  })();
+</script></main><nav class="fixed bottom-0 inset-x-0 z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-2px_14px_rgba(20,23,31,0.04)]" data-active-classes="text-primary font-semibold"><div class="flex justify-around items-center h-16 px-2"><a aria-current="page" class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 transition-colors text-primary font-semibold" data-path="overview-ledger" href="#"><span class="material-symbols-outlined text-[22px]">dashboard</span><span class="text-[10px] font-mono tracking-tight">Console</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 text-on-surface-variant transition-colors" data-path="course-index" href="#"><span class="material-symbols-outlined text-[22px]">library_books</span><span class="text-[10px] font-mono tracking-tight">Courses</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 text-on-surface-variant transition-colors" data-path="tactile-schedule" href="#"><span class="material-symbols-outlined text-[22px]">calendar_today</span><span class="text-[10px] font-mono tracking-tight">Agenda</span></a><a class="flex flex-col items-center justify-center gap-0.5 min-w-[48px] h-12 text-on-surface-variant transition-colors" data-path="academic-performance" href="#"><span class="material-symbols-outlined text-[22px]">analytics</span><span class="text-[10px] font-mono tracking-tight">Grades</span></a></div></nav></body></html>

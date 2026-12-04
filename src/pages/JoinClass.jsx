@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-import { GraduationCap, AlertCircle, ArrowLeft } from "lucide-react";
+import { GraduationCap, AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { Button } from "../components/ui/button";
 
 export default function JoinClass() {
   const { code } = useParams();
@@ -73,44 +74,48 @@ export default function JoinClass() {
   }, [code, navigate]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
-      <div className="max-w-md w-full bg-white rounded-[40px] p-8 md:p-10 shadow-2xl shadow-slate-900/5 border border-slate-200/80 animate-in zoom-in-95 duration-300">
+    <div className="min-h-screen technical-grid-bg flex items-center justify-center p-4 sm:p-6 text-center">
+      <div className="max-w-md w-full bg-white rounded-2xl p-6 sm:p-8 shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] border border-[#E2DEC9] animate-in fade-in duration-200">
         {!error ? (
-          <div className="space-y-6">
-            <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-[28px] flex items-center justify-center mx-auto shadow-xl shadow-blue-500/20">
-              <GraduationCap className="w-10 h-10 text-white" />
+          <div className="space-y-5">
+            <div className="w-14 h-14 bg-[#3730A3] border border-[#2E278F] rounded-xl flex items-center justify-center mx-auto text-white">
+              <GraduationCap className="w-7 h-7" />
             </div>
             <div>
-              <h1 className="text-2xl font-['Outfit'] font-black text-slate-900 tracking-tight">Accediendo a la clase...</h1>
-              <p className="text-slate-500 font-medium text-xs mt-1">Validando código de acceso en Notyx Edu</p>
+              <h1 className="text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">
+                Verificando Código de Acceso
+              </h1>
+              <p className="text-[#475063] font-medium text-xs mt-1">
+                Conectando con el curso <span className="font-mono font-bold text-[#14171F] bg-[#EFECE4] px-1.5 py-0.5 rounded">{code}</span>
+              </p>
             </div>
-            <div className="flex justify-center gap-2 pt-2">
-              <div className="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.3s]" />
-              <div className="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce [animation-delay:-0.15s]" />
-              <div className="w-2.5 h-2.5 bg-blue-600 rounded-full animate-bounce" />
+            <div className="flex justify-center pt-1">
+              <Loader2 className="w-6 h-6 text-[#3730A3] animate-spin" />
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="w-20 h-20 bg-rose-50 rounded-[28px] flex items-center justify-center mx-auto border border-rose-100">
-              <AlertCircle className="w-10 h-10 text-rose-500" />
+          <div className="space-y-5">
+            <div className="w-14 h-14 bg-[#FEF2F2] rounded-xl flex items-center justify-center mx-auto border border-[#FECACA]">
+              <AlertCircle className="w-7 h-7 text-[#DC2626]" />
             </div>
             <div>
-              <h1 className="text-2xl font-['Outfit'] font-black text-slate-900 tracking-tight">Código no válido</h1>
-              <p className="text-rose-600 font-bold bg-rose-50 py-3 px-4 rounded-2xl border border-rose-200 text-xs mt-3">
+              <h1 className="text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">
+                Código no encontrado
+              </h1>
+              <p className="text-[#991B1B] font-semibold bg-[#FEF2F2] py-3 px-4 rounded-xl border border-[#FECACA] text-xs mt-3 leading-relaxed">
                 {error}
               </p>
             </div>
-            <button 
+            <Button
+              type="button"
               onClick={() => navigate("/")}
-              className="w-full bg-slate-900 text-white font-black py-3.5 rounded-2xl hover:bg-slate-800 transition-all shadow-lg shadow-slate-900/10 text-xs uppercase tracking-wider flex items-center justify-center gap-2"
+              className="w-full bg-[#14171F] hover:bg-[#232836] text-white font-bold h-11 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
             >
-              <ArrowLeft className="w-4 h-4" /> Volver al Inicio
-            </button>
+              <ArrowLeft className="w-4 h-4" /> Volver al Terminal
+            </Button>
           </div>
         )}
       </div>
     </div>
   );
 }
-

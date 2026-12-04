@@ -27,7 +27,6 @@ export default function ClassAttendanceTab({
   const [attendanceRiskFilter, setAttendanceRiskFilter] = useState("all"); // "all" | "risk"
   const [attendanceSessionFilter, setAttendanceSessionFilter] = useState("all"); // "all" | session.id
 
-  // 1. Filter sessions by cuatrimestre
   const cuatrimestreSessions = useMemo(() => {
     return sessions
       .filter((s) => {
@@ -38,14 +37,12 @@ export default function ClassAttendanceTab({
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [sessions, cuatrimestreFilter]);
 
-  // 2. Specific session filter
   const relevantSessions = useMemo(() => {
     return attendanceSessionFilter === "all"
       ? cuatrimestreSessions
       : cuatrimestreSessions.filter((s) => s.id === attendanceSessionFilter);
   }, [cuatrimestreSessions, attendanceSessionFilter]);
 
-  // 3. Fast lookup map: `${session_id}_${class_student_id}` -> attendance record
   const attMap = useMemo(() => {
     const map = {};
     allAttendance.forEach((a) => {
@@ -54,7 +51,6 @@ export default function ClassAttendanceTab({
     return map;
   }, [allAttendance]);
 
-  // 4. Compute statistics per student
   const studentStats = useMemo(() => {
     return students.map((st) => {
       let pCount = 0;
@@ -99,8 +95,7 @@ export default function ClassAttendanceTab({
     });
   }, [students, relevantSessions, attMap]);
 
-  // 5. Global metrics
-  const { totalSessionsCount, totalStudentsCount, atRiskCount, perfectAttendanceCount, totalClassPercentage } =
+  const { totalSessionsCount, atRiskCount, perfectAttendanceCount, totalClassPercentage } =
     useMemo(() => {
       const totalS = relevantSessions.length;
       const totalSt = students.length;
@@ -113,14 +108,12 @@ export default function ClassAttendanceTab({
 
       return {
         totalSessionsCount: totalS,
-        totalStudentsCount: totalSt,
         atRiskCount: atRisk,
         perfectAttendanceCount: perfect,
         totalClassPercentage: totalClassPct,
       };
     }, [relevantSessions.length, students.length, studentStats]);
 
-  // 6. Filter student list by risk & search
   const displayList = useMemo(() => {
     return studentStats.filter((item) => {
       const nameMatch =
@@ -133,99 +126,94 @@ export default function ClassAttendanceTab({
   }, [studentStats, attendanceSearch, attendanceRiskFilter, getStudentName]);
 
   return (
-    <div className="space-y-6 animate-in slide-up">
+    <div className="space-y-5 animate-in fade-in duration-200">
       {/* Top Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Asistencia Global */}
-        <div className="apple-card rounded-3xl p-5 relative overflow-hidden group">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-white border border-[#E2DEC9] rounded-2xl p-4 shadow-[0_2px_6px_rgba(20,23,31,0.04)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Asistencia Global</span>
-            <div className="w-10 h-10 rounded-2xl bg-blue-50/80 border border-blue-200/50 text-blue-600 flex items-center justify-center font-bold shadow-sm">
-              <UserCheck className="w-5 h-5" />
+            <span className="text-[11px] font-mono font-bold uppercase text-[#6E7687]">Asistencia Global</span>
+            <div className="w-8 h-8 rounded-lg bg-[#EEF2FF] border border-[#C7D2FE] text-[#3730A3] flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <span className="font-semibold text-3xl text-slate-900 tracking-tight">{totalClassPercentage}%</span>
-            <p className="text-xs text-slate-600 font-medium mt-0.5">Promedio de la materia</p>
+          <div className="mt-2">
+            <span className="font-mono tabular-nums font-bold text-2xl sm:text-3xl text-[#14171F]">{totalClassPercentage}%</span>
+            <p className="text-xs text-[#475063] font-medium mt-0.5">Promedio de la materia</p>
           </div>
         </div>
 
-        {/* Total Clases Dictadas */}
-        <div className="apple-card rounded-3xl p-5 relative overflow-hidden group">
+        <div className="bg-white border border-[#E2DEC9] rounded-2xl p-4 shadow-[0_2px_6px_rgba(20,23,31,0.04)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Clases Dictadas</span>
-            <div className="w-10 h-10 rounded-2xl bg-indigo-50/80 border border-indigo-200/50 text-indigo-600 flex items-center justify-center font-bold shadow-sm">
-              <CalendarPlus className="w-5 h-5" />
+            <span className="text-[11px] font-mono font-bold uppercase text-[#6E7687]">Clases Dictadas</span>
+            <div className="w-8 h-8 rounded-lg bg-[#F6F5F0] border border-[#E2DEC9] text-[#475063] flex items-center justify-center">
+              <CalendarPlus className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <span className="font-semibold text-3xl text-slate-900 tracking-tight">{totalSessionsCount}</span>
-            <p className="text-xs text-slate-600 font-medium mt-0.5">
+          <div className="mt-2">
+            <span className="font-mono tabular-nums font-bold text-2xl sm:text-3xl text-[#14171F]">{totalSessionsCount}</span>
+            <p className="text-xs text-[#475063] font-medium mt-0.5">
               {cuatrimestreFilter === "all" ? "Año completo" : `${cuatrimestreFilter}º Cuatrimestre`}
             </p>
           </div>
         </div>
 
-        {/* Alumnos en Riesgo */}
         <div
-          className={`apple-card rounded-3xl p-5 relative overflow-hidden transition-all ${
-            atRiskCount > 0 ? "bg-rose-50/50 border-rose-200/80" : ""
+          className={`rounded-2xl p-4 border shadow-[0_2px_6px_rgba(20,23,31,0.04)] transition-colors ${
+            atRiskCount > 0 ? "bg-[#FEF2F2] border-[#FECACA]" : "bg-white border-[#E2DEC9]"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className={`text-xs font-semibold ${atRiskCount > 0 ? "text-rose-700" : "text-slate-600"}`}>
-              Alumnos en Riesgo
+            <span className={`text-[11px] font-mono font-bold uppercase ${atRiskCount > 0 ? "text-[#991B1B]" : "text-[#6E7687]"}`}>
+              En Riesgo
             </span>
             <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold ${
-                atRiskCount > 0 ? "bg-rose-100/80 text-rose-600 border border-rose-200" : "bg-slate-50 border border-slate-200/60 text-slate-500"
+              className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
+                atRiskCount > 0 ? "bg-white text-[#DC2626] border-[#FECACA]" : "bg-[#F6F5F0] border-[#E2DEC9] text-[#6E7687]"
               }`}
             >
-              <ShieldAlert className="w-5 h-5" />
+              <ShieldAlert className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <span className={`font-semibold text-3xl tracking-tight ${atRiskCount > 0 ? "text-rose-700" : "text-slate-900"}`}>
+          <div className="mt-2">
+            <span className={`font-mono tabular-nums font-bold text-2xl sm:text-3xl ${atRiskCount > 0 ? "text-[#991B1B]" : "text-[#14171F]"}`}>
               {atRiskCount}
             </span>
-            <p className={`text-xs font-medium mt-0.5 ${atRiskCount > 0 ? "text-rose-600 font-semibold" : "text-slate-600"}`}>
+            <p className={`text-xs font-medium mt-0.5 ${atRiskCount > 0 ? "text-[#B91C1C]" : "text-[#475063]"}`}>
               {atRiskCount > 0 ? "Menor al 75% de asistencia" : "Sin casos críticos"}
             </p>
           </div>
         </div>
 
-        {/* Asistencia Perfecta */}
-        <div className="apple-card rounded-3xl p-5 relative overflow-hidden group">
+        <div className="bg-white border border-[#E2DEC9] rounded-2xl p-4 shadow-[0_2px_6px_rgba(20,23,31,0.04)]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Asistencia Perfecta</span>
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50/80 border border-emerald-200/50 text-emerald-600 flex items-center justify-center font-bold shadow-sm">
-              <Sparkles className="w-5 h-5" />
+            <span className="text-[11px] font-mono font-bold uppercase text-[#6E7687]">Asistencia 100%</span>
+            <div className="w-8 h-8 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center">
+              <Sparkles className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3">
-            <span className="font-semibold text-3xl text-slate-900 tracking-tight">{perfectAttendanceCount}</span>
-            <p className="text-xs text-slate-600 font-medium mt-0.5">100% de presencia</p>
+          <div className="mt-2">
+            <span className="font-mono tabular-nums font-bold text-2xl sm:text-3xl text-[#059669]">{perfectAttendanceCount}</span>
+            <p className="text-xs text-[#475063] font-medium mt-0.5">Presencia perfecta</p>
           </div>
         </div>
       </div>
 
       {/* Controls Bar */}
-      <div className="apple-card flex flex-col gap-4 p-4 sm:p-5 rounded-3xl">
-        {/* Row 1: Search + Risk Filter + Export */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+      <div className="bg-[#EFECE4] flex flex-col gap-3 p-3 sm:p-4 rounded-xl border border-[#E2DEC9]">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#6E7687] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Buscar alumno o DNI..."
                 value={attendanceSearch}
                 onChange={(e) => setAttendanceSearch(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200/80 rounded-2xl pl-10 pr-4 py-2 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 transition-all"
+                className="w-full bg-white border border-[#D5D0BC] rounded-lg pl-9 pr-3 py-2 text-xs font-semibold text-[#14171F] placeholder-[#6E7687] outline-none focus:border-[#3730A3] transition-colors"
               />
             </div>
 
-            <div className="apple-segmented-control">
+            <div className="apple-segmented-control bg-white/60">
               <button
                 type="button"
                 onClick={() => setAttendanceRiskFilter("all")}
@@ -236,8 +224,8 @@ export default function ClassAttendanceTab({
               <button
                 type="button"
                 onClick={() => setAttendanceRiskFilter("risk")}
-                className={`apple-segmented-item flex items-center gap-1.5 ${
-                  attendanceRiskFilter === "risk" ? "active text-rose-600 font-bold" : ""
+                className={`apple-segmented-item ${
+                  attendanceRiskFilter === "risk" ? "active text-[#DC2626] font-bold" : ""
                 }`}
               >
                 <ShieldAlert className="w-3.5 h-3.5" /> En Riesgo ({atRiskCount})
@@ -245,74 +233,70 @@ export default function ClassAttendanceTab({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <Button
-              onClick={() =>
-                exportAttendanceMatrixToCSV(
-                  classData?.name || "Clase",
-                  relevantSessions,
-                  students,
-                  allAttendance,
-                  cuatrimestreFilter
-                )
-              }
-              variant="outline"
-              className="rounded-2xl h-10 px-4 font-semibold text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-2 active:scale-[0.98] transition-all shadow-sm"
-            >
-              <Download className="w-4 h-4 text-emerald-600" /> Exportar (CSV)
-            </Button>
-          </div>
+          <Button
+            onClick={() =>
+              exportAttendanceMatrixToCSV(
+                classData?.name || "Clase",
+                relevantSessions,
+                students,
+                allAttendance,
+                cuatrimestreFilter
+              )
+            }
+            variant="secondary"
+            className="rounded-lg h-9 px-3.5 font-bold text-xs border-[#D5D0BC] text-[#14171F] flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5 text-[#059669]" /> Exportar (CSV)
+          </Button>
         </div>
 
-        {/* Row 2: Session date filter */}
-        <div className="border-t border-slate-100 pt-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-semibold text-slate-600 shrink-0 flex items-center gap-1">
-              <Filter className="w-3.5 h-3.5" /> Filtrar por clase:
-            </span>
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              <button
-                type="button"
-                onClick={() => setAttendanceSessionFilter("all")}
-                className={`px-3 py-1 rounded-xl text-xs font-medium transition-all shrink-0 border ${
-                  attendanceSessionFilter === "all"
-                    ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                    : "bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50"
-                }`}
-              >
-                Todas ({cuatrimestreSessions.length})
-              </button>
-              {cuatrimestreSessions.map((s) => {
-                const dObj = new Date(s.date + "T12:00:00");
-                const isActive = attendanceSessionFilter === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setAttendanceSessionFilter(isActive ? "all" : s.id)}
-                    className={`px-3 py-1 rounded-xl text-xs font-medium transition-all shrink-0 border ${
-                      isActive
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                        : "bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50"
-                    }`}
-                    title={format(dObj, "EEEE d 'de' MMMM", { locale: es })}
-                  >
-                    {format(dObj, "EEE d/M", { locale: es })}
-                  </button>
-                );
-              })}
-            </div>
+        {/* Session date filter */}
+        <div className="border-t border-[#E2DEC9] pt-2.5 flex items-center gap-2 flex-wrap">
+          <span className="text-[11px] font-mono font-bold uppercase text-[#475063] shrink-0 flex items-center gap-1">
+            <Filter className="w-3 h-3" /> Sesión:
+          </span>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => setAttendanceSessionFilter("all")}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors shrink-0 border cursor-pointer ${
+                attendanceSessionFilter === "all"
+                  ? "bg-[#3730A3] text-white border-[#3730A3]"
+                  : "bg-white text-[#475063] border-[#D5D0BC] hover:text-[#14171F]"
+              }`}
+            >
+              Todas ({cuatrimestreSessions.length})
+            </button>
+            {cuatrimestreSessions.map((s) => {
+              const dObj = new Date(s.date + "T12:00:00");
+              const isActive = attendanceSessionFilter === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setAttendanceSessionFilter(isActive ? "all" : s.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition-colors shrink-0 border cursor-pointer ${
+                    isActive
+                      ? "bg-[#14171F] text-white border-[#14171F]"
+                      : "bg-white text-[#475063] border-[#D5D0BC] hover:text-[#14171F]"
+                  }`}
+                  title={format(dObj, "EEEE d 'de' MMMM", { locale: es })}
+                >
+                  {format(dObj, "EEE d/M", { locale: es })}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
       {/* Attendance Matrix Table */}
-      <div className="apple-card rounded-3xl overflow-hidden min-w-0">
+      <div className="bg-white border border-[#E2DEC9] rounded-2xl overflow-hidden shadow-[0_2px_6px_rgba(20,23,31,0.04)] min-w-0">
         {relevantSessions.length === 0 ? (
-          <div className="p-16 text-center">
-            <CalendarPlus className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <p className="font-semibold text-slate-800 text-lg">No hay sesiones creadas en este periodo</p>
-            <p className="text-slate-500 text-xs font-medium mt-1">
+          <div className="p-14 text-center">
+            <CalendarPlus className="w-10 h-10 text-[#6E7687]/40 mx-auto mb-3" />
+            <p className="font-['Bricolage_Grotesque'] font-bold text-[#14171F] text-lg">No hay sesiones creadas en este periodo</p>
+            <p className="text-[#475063] text-xs font-medium mt-1">
               Creá una nueva sesión para comenzar el seguimiento de asistencia
             </p>
           </div>
@@ -320,8 +304,8 @@ export default function ClassAttendanceTab({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200/80">
-                  <th className="px-6 py-3.5 font-semibold text-xs text-slate-500 sticky left-0 bg-slate-50/90 z-20 w-64 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+                <tr className="bg-[#EFECE4]/70 border-b border-[#E2DEC9]">
+                  <th className="px-5 py-3 font-mono font-bold text-[11px] uppercase tracking-wider text-[#475063] sticky left-0 bg-[#EFECE4] z-20 w-60 shadow-[2px_0_5px_-2px_rgba(20,23,31,0.08)]">
                     Estudiante
                   </th>
                   {relevantSessions.map((s) => {
@@ -332,24 +316,24 @@ export default function ClassAttendanceTab({
                       return (a.status || "present") !== "absent" && (a.status || "present") !== "justified";
                     }).length;
                     return (
-                      <th key={s.id} className="px-2 py-3 text-center border-l border-slate-200/60 min-w-[80px]">
+                      <th key={s.id} className="px-2 py-2.5 text-center border-l border-[#E2DEC9] min-w-[74px]">
                         <Link
                           to={`/session/${s.id}`}
-                          className="group block hover:text-blue-600 transition-colors"
+                          className="group block hover:text-[#3730A3] transition-colors"
                           title={format(dateObj, "EEEE d 'de' MMMM yyyy", { locale: es })}
                         >
-                          <span className="block font-['Outfit'] font-black text-xs text-slate-900 group-hover:text-blue-600 capitalize">
+                          <span className="block font-['Bricolage_Grotesque'] font-bold text-xs text-[#14171F] group-hover:text-[#3730A3] capitalize">
                             {format(dateObj, "EEE", { locale: es })}
                           </span>
-                          <span className="text-[10px] font-bold text-slate-500 block mt-0.5">
+                          <span className="text-[10px] font-mono font-semibold text-[#6E7687] block">
                             {format(dateObj, "d/M", { locale: es })}
                           </span>
                           {sAtt.length > 0 && (
                             <span
-                              className={`text-[9px] font-black block mt-0.5 ${
+                              className={`text-[9px] font-mono tabular-nums font-bold block mt-0.5 ${
                                 students.length > 0 && sPresent / students.length >= 0.75
-                                  ? "text-emerald-600"
-                                  : "text-rose-500"
+                                  ? "text-[#059669]"
+                                  : "text-[#DC2626]"
                               }`}
                             >
                               {sPresent}/{students.length}
@@ -359,58 +343,34 @@ export default function ClassAttendanceTab({
                       </th>
                     );
                   })}
-                  <th
-                    className="px-2 py-4 text-center font-black text-[10px] uppercase tracking-widest text-emerald-700 bg-emerald-50/50 border-l border-slate-200/80 w-10"
-                    title="Presentes"
-                  >
-                    ✓
-                  </th>
-                  <th
-                    className="px-2 py-4 text-center font-black text-[10px] uppercase tracking-widest text-amber-700 bg-amber-50/50 border-l border-slate-200/80 w-10"
-                    title="Tardes"
-                  >
-                    T
-                  </th>
-                  <th
-                    className="px-2 py-4 text-center font-black text-[10px] uppercase tracking-widest text-purple-700 bg-purple-50/50 border-l border-slate-200/80 w-10"
-                    title="Justificadas"
-                  >
-                    J
-                  </th>
-                  <th
-                    className="px-2 py-4 text-center font-black text-[10px] uppercase tracking-widest text-rose-700 bg-rose-50/50 border-l border-slate-200/80 w-10"
-                    title="Ausentes"
-                  >
-                    ✗
-                  </th>
-                  <th className="px-4 py-4 text-center font-black text-[10px] uppercase tracking-widest text-slate-700 border-l border-slate-200/80 w-20">
-                    %
-                  </th>
+                  <th className="px-2 py-3 text-center font-mono font-bold text-[10px] text-[#065F46] bg-[#ECFDF5] border-l border-[#E2DEC9] w-10" title="Presentes">P</th>
+                  <th className="px-2 py-3 text-center font-mono font-bold text-[10px] text-[#92400E] bg-[#FFFBEB] border-l border-[#E2DEC9] w-10" title="Tardes">T</th>
+                  <th className="px-2 py-3 text-center font-mono font-bold text-[10px] text-[#312E81] bg-[#EEF2FF] border-l border-[#E2DEC9] w-10" title="Justificadas">J</th>
+                  <th className="px-2 py-3 text-center font-mono font-bold text-[10px] text-[#991B1B] bg-[#FEF2F2] border-l border-[#E2DEC9] w-10" title="Ausentes">A</th>
+                  <th className="px-4 py-3 text-center font-mono font-bold text-[10px] uppercase text-[#14171F] border-l border-[#E2DEC9] w-20">%</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#EFECE4]">
                 {displayList.map((item) => {
                   const st = item.student;
                   return (
-                    <tr key={st.id} className="hover:bg-slate-50/60 transition-colors">
-                      {/* Sticky student name column */}
-                      <td className="px-6 py-4 sticky left-0 bg-white group-hover:bg-slate-50/60 z-10 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">
+                    <tr key={st.id} className="hover:bg-[#FBF9F5] transition-colors group">
+                      <td className="px-5 py-3 sticky left-0 bg-white group-hover:bg-[#FBF9F5] z-10 shadow-[2px_0_5px_-2px_rgba(20,23,31,0.06)]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-lg bg-[#2B3A67] text-white font-bold text-xs flex items-center justify-center shrink-0">
                             {getStudentName(st)[0]}
                           </div>
                           <div className="min-w-0">
-                            <span className="font-['Outfit'] font-black text-sm text-slate-800 truncate block">
+                            <span className="font-bold text-xs sm:text-sm text-[#14171F] truncate block">
                               {getStudentName(st)}
                             </span>
                             {st.dni && (
-                              <span className="text-[10px] font-bold text-slate-600">DNI: {st.dni}</span>
+                              <span className="text-[10px] font-mono tabular-nums text-[#6E7687]">DNI {st.dni}</span>
                             )}
                           </div>
                         </div>
                       </td>
 
-                      {/* Session status cells */}
                       {relevantSessions.map((s) => {
                         const rec = attMap[`${s.id}_${st.id}`];
                         let status = "present";
@@ -424,32 +384,16 @@ export default function ClassAttendanceTab({
                         const hasObs = Boolean(rec?.observation);
 
                         const statusMap = {
-                          present: {
-                            code: "P",
-                            full: "Presente",
-                            bg: "bg-emerald-500 text-white border-emerald-500",
-                          },
-                          late: {
-                            code: "T",
-                            full: "Tarde",
-                            bg: "bg-amber-500 text-white border-amber-500",
-                          },
-                          justified: {
-                            code: "J",
-                            full: "Justificado",
-                            bg: "bg-purple-500 text-white border-purple-500",
-                          },
-                          absent: {
-                            code: "A",
-                            full: "Ausente",
-                            bg: "bg-rose-500 text-white border-rose-500",
-                          },
+                          present: { code: "P", full: "Presente", bg: "bg-[#059669] text-white border-[#047857]" },
+                          late: { code: "T", full: "Tarde", bg: "bg-[#D97706] text-white border-[#B45309]" },
+                          justified: { code: "J", full: "Justificado", bg: "bg-[#3730A3] text-white border-[#2E278F]" },
+                          absent: { code: "A", full: "Ausente", bg: "bg-[#DC2626] text-white border-[#B91C1C]" },
                         };
                         const statusBadge = statusMap[status] || statusMap.present;
                         const isDefaultPresent = !rec;
 
                         return (
-                          <td key={s.id} className="px-2 py-3 text-center border-l border-slate-100">
+                          <td key={s.id} className="px-1.5 py-2.5 text-center border-l border-[#EFECE4]">
                             <button
                               type="button"
                               onClick={() => {
@@ -463,40 +407,31 @@ export default function ClassAttendanceTab({
                               title={`${statusBadge.full} · ${format(new Date(s.date + "T12:00:00"), "d MMM yyyy", { locale: es })}${
                                 hasObs ? ` · "${rec.observation}"` : ""
                               }`}
-                              className={`relative inline-flex items-center justify-center w-9 h-9 rounded-xl font-black text-[11px] border-2 transition-all cursor-pointer ${
+                              className={`relative inline-flex items-center justify-center w-8 h-8 rounded-lg font-mono font-bold text-xs border transition-colors cursor-pointer ${
                                 isDefaultPresent
-                                  ? "bg-emerald-50 text-emerald-600 border-emerald-200 opacity-50 hover:opacity-100"
+                                  ? "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0] opacity-60 hover:opacity-100"
                                   : statusBadge.bg
                               }`}
                             >
                               {statusBadge.code}
                               {hasObs && (
-                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-500 ring-2 ring-white" />
+                                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#3730A3] ring-2 ring-white" />
                               )}
                             </button>
                           </td>
                         );
                       })}
 
-                      {/* Totals Summary */}
-                      <td className="px-3 py-4 text-center font-bold text-xs text-emerald-700 bg-emerald-50/20 border-l border-slate-100">
-                        {item.pCount}
-                      </td>
-                      <td className="px-3 py-4 text-center font-bold text-xs text-amber-700 bg-amber-50/20 border-l border-slate-100">
-                        {item.tCount}
-                      </td>
-                      <td className="px-3 py-4 text-center font-bold text-xs text-purple-700 bg-purple-50/20 border-l border-slate-100">
-                        {item.jCount}
-                      </td>
-                      <td className="px-3 py-4 text-center font-bold text-xs text-rose-700 bg-rose-50/20 border-l border-slate-100">
-                        {item.aCount}
-                      </td>
-                      <td className="px-5 py-4 text-center border-l border-slate-100">
+                      <td className="px-2.5 py-3 text-center font-mono tabular-nums font-bold text-xs text-[#065F46] bg-[#ECFDF5]/40 border-l border-[#EFECE4]">{item.pCount}</td>
+                      <td className="px-2.5 py-3 text-center font-mono tabular-nums font-bold text-xs text-[#92400E] bg-[#FFFBEB]/40 border-l border-[#EFECE4]">{item.tCount}</td>
+                      <td className="px-2.5 py-3 text-center font-mono tabular-nums font-bold text-xs text-[#312E81] bg-[#EEF2FF]/40 border-l border-[#EFECE4]">{item.jCount}</td>
+                      <td className="px-2.5 py-3 text-center font-mono tabular-nums font-bold text-xs text-[#991B1B] bg-[#FEF2F2]/40 border-l border-[#EFECE4]">{item.aCount}</td>
+                      <td className="px-4 py-3 text-center border-l border-[#EFECE4]">
                         <span
-                          className={`px-2.5 py-1 rounded-xl text-xs font-['Outfit'] font-black inline-block border ${
+                          className={`px-2 py-0.5 rounded-md text-xs font-mono tabular-nums font-bold inline-block border ${
                             item.percentage >= 75
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : "bg-rose-50 text-rose-700 border-rose-200"
+                              ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
+                              : "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
                           }`}
                         >
                           {item.percentage}%

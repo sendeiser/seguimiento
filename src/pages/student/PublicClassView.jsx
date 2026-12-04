@@ -10,6 +10,10 @@ import {
   getCriteriaCleanName,
   getCriteriaTypeMeta,
 } from "../../lib/pedagogicalReportEngine";
+import {
+  calculateCategoryAverages,
+  formatAverageScore,
+} from "../../lib/gradeCalculations";
 import AchievementToast from "../../components/AchievementToast";
 import StudentCard from "../../components/gamification/StudentCard";
 
@@ -49,6 +53,25 @@ export default function PublicClassView() {
       setLoading(false);
       return;
     }
+
+    // Enrich sessions with exact cuatrimestre from sessions table when available
+    if (result?.sessions?.length > 0) {
+      const sessionIds = result.sessions.map((s) => s.id).filter(Boolean);
+      if (sessionIds.length > 0) {
+        const { data: sessionMeta } = await supabase
+          .from("sessions")
+          .select("id, cuatrimestre")
+          .in("id", sessionIds);
+        if (sessionMeta?.length > 0) {
+          const cuatriMap = Object.fromEntries(sessionMeta.map((s) => [s.id, s.cuatrimestre]));
+          result.sessions = result.sessions.map((s) => ({
+            ...s,
+            cuatrimestre: cuatriMap[s.id] ?? s.cuatrimestre,
+          }));
+        }
+      }
+    }
+
     setData(result);
     setLastUpdated(new Date());
     setLoading(false);
@@ -183,45 +206,50 @@ export default function PublicClassView() {
 
   const maxXP = Math.max(...studentsWithRawXP.map(s => s.gamiRaw.currentXP), 0);
 
-  // Calculate final gamification data (Pass 2 - Relative) & divided averages
-  const studentTotals = studentsWithRawXP.map(st => {
-    let classScoreSum = 0;
-    let classMaxSum = 0;
-    let examScoreSum = 0;
-    let examMaxSum = 0;
-
-    allCriteria.forEach(crit => {
-      const score = st.grades?.[crit.id];
-      if (score != null) {
-        const num = Number(score);
-        const max = Number(crit.max_score || 10);
-        if (crit.type === "class") {
-          classScoreSum += num;
-          classMaxSum += max;
-        } else {
-          examScoreSum += num;
-          examMaxSum += max;
-        }
-      }
+  // Criteria scoped to selected cuatrimestre (Año, 1ºC or 2ºC) for accurate period averages
+  const periodCriteria = [];
+  filteredByCuatrimestreSessions.forEach((session) => {
+    (session.criteria || []).forEach((crit) => {
+      const type = getCriteriaType(crit.name);
+      const cleanName = getCriteriaCleanName(crit.name) || crit.name;
+      const meta = getCriteriaTypeMeta(type);
+      periodCriteria.push({
+        ...crit,
+        session_id: session.id,
+        sessionDate: session.date,
+        cuatrimestre: session.cuatrimestre || (new Date(session.date).getMonth() >= 6 ? 2 : 1),
+        type,
+        cleanName,
+        meta,
+      });
     });
+  });
 
-    const classAvg = classMaxSum > 0 ? (classScoreSum / classMaxSum) * 10 : null;
-    const examAvg = examMaxSum > 0 ? (examScoreSum / examMaxSum) * 10 : null;
+  // Calculate final gamification data (Pass 2 - Relative) & 3 divided category averages
+  const studentTotals = studentsWithRawXP.map(st => {
+    const periodAvgs = calculateCategoryAverages(periodCriteria, (crit) => st.grades?.[crit.id]);
+    const annualAvgs = calculateCategoryAverages(allCriteria, (crit) => st.grades?.[crit.id]);
 
     const total = visibleCriteria.reduce((sum, crit) => {
       const score = st.grades?.[crit.id];
       return sum + (score != null ? Number(score) : 0);
     }, 0);
     const max = visibleCriteria.reduce((sum, crit) => sum + (crit.max_score || 0), 0);
-    
-    const overallTotal = allCriteria.reduce((sum, crit) => {
-      const score = st.grades?.[crit.id];
-      return sum + (score != null ? Number(score) : 0);
-    }, 0);
 
     const gami = calculateGamification(sortedSessions, st.grades, st.attendance, st.spent_coins || 0, maxXP);
 
-    return { ...st, total, max, overallTotal, classAvg, examAvg, gami };
+    return {
+      ...st,
+      total,
+      max,
+      overallTotal: annualAvgs.overallAvg ?? 0,
+      classAvg: periodAvgs.classAvg,
+      tpAvg: periodAvgs.tpAvg,
+      examAvg: periodAvgs.examAvg,
+      overallAvg: periodAvgs.overallAvg,
+      overallPct: periodAvgs.overallPct,
+      gami,
+    };
   });
 
   // Sort students: pinned first, then highest overall total (to keep ranking stable)
@@ -243,11 +271,11 @@ export default function PublicClassView() {
   };
 
   const getScoreBadge = (score, max) => {
-    if (score == null) return "text-slate-400 bg-slate-50 border-slate-200/60";
+    if (score == null) return "text-[#6E7687] bg-[#F6F5F0] border-[#E2DEC9]";
     const pct = max > 0 ? score / max : 0;
-    if (pct >= 0.8) return "text-emerald-700 bg-emerald-50 border-emerald-200/80 shadow-[0_0_15px_-3px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/10";
-    if (pct >= 0.6) return "text-amber-700 bg-amber-50 border-amber-200/80 shadow-[0_0_15px_-3px_rgba(245,158,11,0.15)] ring-1 ring-amber-500/10";
-    return "text-rose-700 bg-rose-50 border-rose-200/80 shadow-[0_0_15px_-3px_rgba(225,29,72,0.15)] ring-1 ring-rose-500/10";
+    if (pct >= 0.8) return "text-[#065F46] bg-[#ECFDF5] border-[#A7F3D0]";
+    if (pct >= 0.6) return "text-[#92400E] bg-[#FFFBEB] border-[#FDE68A]";
+    return "text-[#991B1B] bg-[#FEF2F2] border-[#FECACA]";
   };
 
   const calculateOverallPercentage = (total, max) => {
@@ -256,41 +284,34 @@ export default function PublicClassView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-blue-900 font-sans selection:bg-blue-200 relative">
-      
-      {/* Modern Mesh Gradient Background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10 bg-slate-50">
-        <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-blue-400/10 blur-[120px] mix-blend-multiply" />
-        <div className="absolute top-[20%] right-[-10%] w-[40vw] h-[40vw] rounded-full bg-indigo-400/10 blur-[120px] mix-blend-multiply" />
-        <div className="absolute bottom-[-10%] left-[20%] w-[60vw] h-[60vw] rounded-full bg-cyan-400/10 blur-[120px] mix-blend-multiply" />
-      </div>
+    <div className="min-h-screen bg-[#F6F5F0] text-[#14171F] relative">
 
-      {/* Glassmorphic Compact Header */}
-      <header className="bg-white/95 backdrop-blur-2xl border-b border-slate-200/80 sticky top-0 z-40 shadow-xs">
+      {/* Editorial Compact Header */}
+      <header className="bg-[#FBF9F5]/95 backdrop-blur-md border-b border-[#E2DEC9] sticky top-0 z-40">
         <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-2.5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-2.5">
             
             {/* Class Info & Live Status + View Toggle on Mobile */}
             <div className="flex items-center justify-between gap-3 min-w-0">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className="bg-gradient-to-br from-blue-600 to-indigo-600 p-1.5 sm:p-2 rounded-xl shadow-xs shadow-blue-600/20 shrink-0">
-                  <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+                <div className="bg-[#14171F] p-1.5 sm:p-2 rounded-xl shrink-0">
+                  <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-[#C7D2FE]" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="font-extrabold text-base sm:text-lg md:text-xl tracking-tight text-slate-800 leading-tight truncate">
+                    <h1 className="font-['Bricolage_Grotesque'] font-extrabold text-base sm:text-lg md:text-xl tracking-tight text-[#14171F] leading-tight truncate">
                       {data.class_name}
                     </h1>
-                    <div className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60 shrink-0">
+                    <div className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-mono font-bold text-[#065F46] bg-[#ECFDF5] px-2 py-0.5 rounded-full border border-[#A7F3D0] shrink-0">
                       <span className="relative flex h-1.5 w-1.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#059669] opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#059669]"></span>
                       </span>
                       VIVO
                     </div>
                     {lastUpdated && (
-                      <span className="text-[10px] text-slate-400 font-semibold tracking-wide flex items-center gap-1 shrink-0 hidden sm:inline-flex">
-                        <Clock className="w-3 h-3 text-slate-400" />
+                      <span className="text-[10px] text-[#6E7687] font-mono font-semibold tracking-wide flex items-center gap-1 shrink-0 hidden sm:inline-flex tabular-nums">
+                        <Clock className="w-3 h-3 text-[#6E7687]" />
                         {format(lastUpdated, "HH:mm")}
                       </span>
                     )}
@@ -299,11 +320,11 @@ export default function PublicClassView() {
               </div>
 
               {/* View Mode Toggle (Mobile / Tablet compact placement) */}
-              <div className="flex lg:hidden bg-slate-100/90 p-0.5 rounded-xl border border-slate-200/80 shrink-0">
+              <div className="flex lg:hidden bg-[#EFECE4] p-0.5 rounded-xl border border-[#E2DEC9] shrink-0">
                 <button 
                   onClick={() => setViewMode("table")}
-                  className={`p-1.5 rounded-lg transition-all flex items-center justify-center cursor-pointer ${
-                    viewMode === "table" ? "bg-white text-blue-600 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                  className={`p-1.5 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${
+                    viewMode === "table" ? "bg-white text-[#14171F] font-bold border border-[#D5D0BC]" : "text-[#6E7687] hover:text-[#14171F]"
                   }`}
                   title="Vista Planilla"
                 >
@@ -311,8 +332,8 @@ export default function PublicClassView() {
                 </button>
                 <button 
                   onClick={() => setViewMode("cards")}
-                  className={`p-1.5 rounded-lg transition-all flex items-center justify-center cursor-pointer ${
-                    viewMode === "cards" ? "bg-white text-blue-600 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                  className={`p-1.5 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${
+                    viewMode === "cards" ? "bg-white text-[#14171F] font-bold border border-[#D5D0BC]" : "text-[#6E7687] hover:text-[#14171F]"
                   }`}
                   title="Vista Tarjetas"
                 >
@@ -322,41 +343,41 @@ export default function PublicClassView() {
             </div>
 
             {/* Controls Bar: Search + Cuatrimestre + Session + View Toggle (Desktop) */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 lg:pt-0 border-t border-slate-100 lg:border-t-0">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 lg:pt-0 border-t border-[#E2DEC9] lg:border-t-0">
               {/* Search bar */}
               <div className="relative flex-1 sm:w-44 lg:w-48 shrink-0">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#6E7687]" />
                 <input 
                   type="text"
                   placeholder="Buscar alumno..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-slate-50/90 border border-slate-200/80 rounded-xl py-1 pl-7 pr-2.5 text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all placeholder:text-slate-400"
+                  className="w-full bg-white border border-[#D5D0BC] rounded-lg py-1 pl-7 pr-2.5 text-xs font-medium text-[#14171F] outline-none focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/15 transition-[border-color,box-shadow] duration-150 placeholder:text-[#6E7687]"
                 />
               </div>
 
               {/* Cuatrimestre Selector */}
-              <div className="flex bg-slate-100/90 p-0.5 rounded-xl border border-slate-200/80 shrink-0 gap-0.5">
+              <div className="flex bg-[#EFECE4] p-0.5 rounded-lg border border-[#E2DEC9] shrink-0 gap-0.5">
                 <button
                   onClick={() => { setCuatrimestreFilter("all"); setAnimKey(k => k + 1); }}
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-['Outfit'] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                    cuatrimestreFilter === "all" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    cuatrimestreFilter === "all" ? "bg-[#14171F] text-white" : "text-[#475063] hover:text-[#14171F]"
                   }`}
                 >
                   Año
                 </button>
                 <button
                   onClick={() => { setCuatrimestreFilter("1"); setAnimKey(k => k + 1); }}
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-['Outfit'] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                    cuatrimestreFilter === "1" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    cuatrimestreFilter === "1" ? "bg-[#14171F] text-white" : "text-[#475063] hover:text-[#14171F]"
                   }`}
                 >
                   1ºC
                 </button>
                 <button
                   onClick={() => { setCuatrimestreFilter("2"); setAnimKey(k => k + 1); }}
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-['Outfit'] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                    cuatrimestreFilter === "2" ? "bg-purple-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    cuatrimestreFilter === "2" ? "bg-[#3730A3] text-white" : "text-[#475063] hover:text-[#14171F]"
                   }`}
                 >
                   2ºC
@@ -365,11 +386,11 @@ export default function PublicClassView() {
 
               {/* Session Filter */}
               <div className="relative shrink-0">
-                <History className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400 pointer-events-none" />
+                <History className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-[#6E7687] pointer-events-none" />
                 <select 
                   value={sessionFilter}
                   onChange={(e) => { setSessionFilter(e.target.value); setAnimKey(k => k + 1); }}
-                  className="appearance-none bg-slate-50/90 border border-slate-200/80 rounded-xl py-1 pl-6 pr-6 text-[11px] font-['Outfit'] font-black uppercase tracking-wider text-slate-700 outline-none focus:border-blue-500 cursor-pointer shadow-xs"
+                  className="appearance-none bg-white border border-[#D5D0BC] rounded-lg py-1 pl-6 pr-6 text-[11px] font-semibold text-[#14171F] outline-none focus:border-[#3730A3] cursor-pointer"
                 >
                   <option value="latest">Hoy (Última)</option>
                   <option value="all">Todas las Clases</option>
@@ -380,31 +401,31 @@ export default function PublicClassView() {
                   ))}
                 </select>
                 <div className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                  <ChevronDown className="w-3 h-3 text-[#6E7687]" />
                 </div>
               </div>
 
               {/* View Mode Toggle (Desktop placement) */}
-              <div className="hidden lg:flex bg-slate-100/90 p-0.5 rounded-xl border border-slate-200/80 shrink-0">
+              <div className="hidden lg:flex bg-[#EFECE4] p-0.5 rounded-lg border border-[#E2DEC9] shrink-0 gap-0.5">
                 <button 
                   onClick={() => setViewMode("table")}
-                  className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                    viewMode === "table" ? "bg-white text-blue-600 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                  className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === "table" ? "bg-white text-[#14171F] font-bold border border-[#D5D0BC]" : "text-[#475063] hover:text-[#14171F]"
                   }`}
                   title="Vista Planilla"
                 >
                   <List className="w-3.5 h-3.5" />
-                  <span className="text-[11px] font-['Outfit'] font-black uppercase tracking-wider">Planilla</span>
+                  <span className="text-[11px] font-semibold">Planilla</span>
                 </button>
                 <button 
                   onClick={() => setViewMode("cards")}
-                  className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                    viewMode === "cards" ? "bg-white text-blue-600 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                  className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    viewMode === "cards" ? "bg-white text-[#14171F] font-bold border border-[#D5D0BC]" : "text-[#475063] hover:text-[#14171F]"
                   }`}
                   title="Vista Tarjetas"
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
-                  <span className="text-[11px] font-['Outfit'] font-black uppercase tracking-wider">Tarjetas</span>
+                  <span className="text-[11px] font-semibold">Tarjetas</span>
                 </button>
               </div>
             </div>
@@ -415,28 +436,28 @@ export default function PublicClassView() {
 
       <div className="container mx-auto px-3 sm:px-4 py-3 sm:py-4 md:py-6 max-w-[1400px]">
         {allCriteria.length === 0 || students.length === 0 ? (
-          <div className="text-center py-20 lg:py-32 flex flex-col items-center bg-white/50 backdrop-blur-xl rounded-[40px] shadow-xl shadow-slate-200/40 border border-white max-w-2xl mx-auto">
-            <div className="bg-slate-100 w-28 h-28 rounded-full flex items-center justify-center mb-8 relative border-4 border-white shadow-xl">
-              <Clock className="w-12 h-12 text-slate-400" />
-              <div className="absolute top-0 right-0 w-8 h-8 bg-blue-100 rounded-full border-4 border-white flex items-center justify-center">
-                <Sparkles className="w-3 h-3 text-blue-500" />
+          <div className="text-center py-16 lg:py-24 flex flex-col items-center bg-white rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] max-w-xl mx-auto px-6">
+            <div className="bg-[#EFECE4] w-20 h-20 rounded-2xl flex items-center justify-center mb-6 relative border border-[#E2DEC9]">
+              <Clock className="w-9 h-9 text-[#6E7687]" />
+              <div className="absolute -top-2 -right-2 w-7 h-7 bg-[#EEF2FF] rounded-lg border border-[#C7D2FE] flex items-center justify-center">
+                <Sparkles className="w-3.5 h-3.5 text-[#3730A3]" />
               </div>
             </div>
-            <p className="text-3xl font-black text-slate-800 tracking-tight mb-3">Aula sin evaluar</p>
-            <p className="text-slate-500 max-w-sm text-lg font-medium leading-relaxed">El docente aún no ha registrado calificaciones en esta clase. ¡Pronto aparecerán aquí!</p>
+            <p className="text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight mb-2">Aula sin evaluar</p>
+            <p className="text-[#475063] max-w-sm text-sm sm:text-base font-medium leading-relaxed">El docente aún no ha registrado calificaciones en esta clase. ¡Pronto aparecerán aquí!</p>
           </div>
         ) : viewMode === "table" ? (
-          /* Table View - Executive Redesign with Category Breakdown & Alternating View */
-          <div className="space-y-2">
-            {/* Apple-style Table Control Toolbar - Ultra Compact */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2 bg-white/95 backdrop-blur-md px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
+          /* Table View - Executive Editorial Redesign with Category Breakdown & Alternating View */
+          <div className="space-y-2.5">
+            {/* Compact Table Control Toolbar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-[#EFECE4] px-3 py-1.5 rounded-xl border border-[#E2DEC9]">
               <div className="shrink-0 flex justify-center">
-                <div className="grid grid-cols-2 p-0.5 bg-slate-100/90 rounded-lg border border-slate-200/80 w-full sm:w-auto">
+                <div className="grid grid-cols-2 p-0.5 bg-white rounded-lg border border-[#D5D0BC] w-full sm:w-auto gap-0.5">
                   <button
                     type="button"
                     onClick={() => setTableSubView("detailed")}
-                    className={`px-2.5 sm:px-3 py-1 rounded-md text-[11px] font-['Outfit'] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      tableSubView === "detailed" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                    className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                      tableSubView === "detailed" ? "bg-[#14171F] text-white" : "text-[#475063] hover:text-[#14171F]"
                     }`}
                   >
                     <List className="w-3 h-3 shrink-0" />
@@ -448,8 +469,8 @@ export default function PublicClassView() {
                   <button
                     type="button"
                     onClick={() => setTableSubView("summary")}
-                    className={`px-2.5 sm:px-3 py-1 rounded-md text-[11px] font-['Outfit'] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      tableSubView === "summary" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                    className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                      tableSubView === "summary" ? "bg-[#14171F] text-white" : "text-[#475063] hover:text-[#14171F]"
                     }`}
                   >
                     <GraduationCap className="w-3 h-3 shrink-0" />
@@ -463,26 +484,25 @@ export default function PublicClassView() {
 
               {/* Category Quick Filter Pills */}
               <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
-                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mr-0.5 hidden md:inline shrink-0">Dividir:</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mr-0.5 hidden md:inline shrink-0">Dividir:</span>
                 {[
-                  { key: "all", label: "Todas", count: criteriaCounts.all, icon: null },
-                  { key: "exam", label: "Exámenes", count: criteriaCounts.exam, icon: "🎯" },
-                  { key: "assignment", label: "TPs", count: criteriaCounts.assignment, icon: "📄" },
-                  { key: "class", label: "Clases", count: criteriaCounts.class, icon: "📝" },
+                  { key: "all", label: "Todas", count: criteriaCounts.all },
+                  { key: "exam", label: "Exámenes", count: criteriaCounts.exam },
+                  { key: "assignment", label: "TPs", count: criteriaCounts.assignment },
+                  { key: "class", label: "Clases", count: criteriaCounts.class },
                 ].map((cat) => (
                   <button
                     key={cat.key}
                     type="button"
                     onClick={() => { setCategoryFilter(cat.key); setAnimKey(k => k + 1); }}
-                    className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[10px] sm:text-[11px] font-['Outfit'] font-black uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer shrink-0 ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 border ${
                       categoryFilter === cat.key
-                        ? "bg-slate-900 text-white shadow-2xs"
-                        : "bg-slate-100/90 text-slate-600 hover:text-slate-900 hover:bg-slate-200/80"
+                        ? "bg-[#14171F] text-white border-[#14171F]"
+                        : "bg-white text-[#475063] hover:text-[#14171F] border-[#D5D0BC]"
                     }`}
                   >
-                    {cat.icon && <span className="text-[10px]">{cat.icon}</span>}
                     <span>{cat.label}</span>
-                    <span className={`text-[9px] px-1 py-0.2 rounded ${categoryFilter === cat.key ? "bg-white/20 text-white" : "bg-white text-slate-500 border border-slate-200"}`}>
+                    <span className={`text-[10px] font-mono tabular-nums px-1 rounded ${categoryFilter === cat.key ? "bg-white/20 text-white" : "bg-[#EFECE4] text-[#475063]"}`}>
                       {cat.count}
                     </span>
                   </button>
@@ -492,66 +512,69 @@ export default function PublicClassView() {
 
             {tableSubView === "summary" ? (
               /* Executive Summary Table: Divided Averages & Academic Status */
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="bg-white rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] overflow-hidden">
                 <div className="overflow-x-auto scroll-smooth">
                   <table className="w-full text-base border-collapse min-w-[680px]">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-800 border-b border-slate-200">
-                        <th className="text-left px-3 sm:px-5 py-2.5 sm:py-3 font-['Outfit'] font-black text-xs uppercase tracking-widest text-slate-800 sticky left-0 bg-slate-100 z-20 shadow-[3px_0_10px_-2px_rgba(0,0,0,0.08)] border-r border-slate-200 min-w-[160px] sm:min-w-[200px]">
+                      <tr className="bg-[#FBF9F5] text-[#475063] border-b border-[#E2DEC9]">
+                        <th className="text-left px-4 sm:px-5 py-3 font-bold text-[10px] uppercase tracking-widest sticky left-0 bg-[#FBF9F5] z-20 border-r border-[#E2DEC9] min-w-[160px] sm:min-w-[200px]">
                           Alumno ({filteredStudents.length})
                         </th>
-                        <th className="text-center px-3 py-2.5 sm:py-3 font-['Outfit'] font-black text-xs uppercase tracking-wider text-slate-700 bg-slate-50 border-l border-slate-200 min-w-[120px]">
-                          📝 Prom. Clases
+                        <th className="text-center px-3 py-3 font-bold text-[10px] uppercase tracking-wider bg-[#F6F5F0] border-l border-[#E2DEC9] min-w-[110px]">
+                          Prom. Clases
                         </th>
-                        <th className="text-center px-3 py-2.5 sm:py-3 font-['Outfit'] font-black text-xs uppercase tracking-wider text-purple-900 bg-purple-50/70 border-l border-slate-200 min-w-[140px]">
-                          🎯 Prom. Exám/TPs
+                        <th className="text-center px-3 py-3 font-bold text-[10px] uppercase tracking-wider text-[#065F46] bg-[#ECFDF5]/60 border-l border-[#E2DEC9] min-w-[110px]">
+                          Prom. TPs
                         </th>
-                        <th className="text-center px-3 py-2.5 sm:py-3 font-['Outfit'] font-black text-xs uppercase tracking-wider text-blue-800 bg-blue-50/80 border-l border-slate-200 min-w-[140px]">
-                          🌟 Rendimiento
+                        <th className="text-center px-3 py-3 font-bold text-[10px] uppercase tracking-wider text-[#3730A3] bg-[#EEF2FF]/60 border-l border-[#E2DEC9] min-w-[115px]">
+                          Prom. Exámenes
                         </th>
-                        <th className="text-center px-3 py-2.5 sm:py-3 font-['Outfit'] font-black text-xs uppercase tracking-wider text-slate-700 border-l border-slate-200 min-w-[120px]">
-                          🛡️ Condición
+                        <th className="text-center px-3 py-3 font-bold text-[10px] uppercase tracking-wider text-[#14171F] bg-[#EEF2FF] border-l border-[#E2DEC9] min-w-[130px]">
+                          Prom. General
                         </th>
-                        <th className="text-center px-3 py-2.5 sm:py-3 font-['Outfit'] font-black text-xs uppercase tracking-wider text-slate-500 border-l border-slate-200 min-w-[90px]">
+                        <th className="text-center px-3 py-3 font-bold text-[10px] uppercase tracking-wider border-l border-[#E2DEC9] min-w-[115px]">
+                          Condición
+                        </th>
+                        <th className="text-center px-3 py-3 font-bold text-[10px] uppercase tracking-wider border-l border-[#E2DEC9] min-w-[85px]">
                           Detalle
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#E2DEC9]/70">
                       {filteredStudents.map((student, idx) => {
-                        const pct = calculateOverallPercentage(student.total, student.max);
+                        const pct = student.overallPct !== null ? student.overallPct / 100 : calculateOverallPercentage(student.total, student.max);
                         const isPinned = student.cs_id === pinnedStudent;
-                        const isPassing = (student.examAvg !== null ? student.examAvg >= 6 : (pct >= 0.6));
-                        const isHonor = pct >= 0.8 && (student.examAvg === null || student.examAvg >= 8);
+                        const isPassing = student.overallAvg !== null ? student.overallAvg >= 6 : pct >= 0.6;
+                        const isHonor = student.overallAvg !== null ? student.overallAvg >= 8 : pct >= 0.8;
 
                         return (
                           <tr
                             key={student.cs_id}
                             onClick={() => student.token && navigate(`/live/${student.token}`)}
-                            className={`cursor-pointer hover:bg-blue-50/40 transition-colors group ${isPinned ? "bg-blue-50/60" : "bg-white"}`}
+                            className={`cursor-pointer hover:bg-[#FBF9F5] transition-colors group ${isPinned ? "bg-[#EEF2FF]/60" : "bg-white"}`}
                           >
-                            <td className={`px-4 sm:px-6 py-4 sticky left-0 z-10 border-r border-slate-200 shadow-[3px_0_10px_-2px_rgba(0,0,0,0.08)] ${isPinned ? "bg-blue-50" : "bg-white group-hover:bg-slate-50"}`}>
+                            <td className={`px-4 sm:px-5 py-3.5 sticky left-0 z-10 border-r border-[#E2DEC9] ${isPinned ? "bg-[#EEF2FF]" : "bg-white group-hover:bg-[#FBF9F5]"}`}>
                               <div className="flex items-center gap-2.5 sm:gap-3">
                                 <button 
                                   onClick={(e) => { e.stopPropagation(); togglePin(student.cs_id); }}
-                                  className={`p-1.5 rounded-xl transition-all outline-none shrink-0 ${isPinned ? "text-amber-500 bg-amber-50 shadow-xs" : "text-slate-300 hover:text-amber-500 hover:bg-slate-100"}`}
+                                  className={`p-1.5 rounded-lg transition-colors outline-none shrink-0 cursor-pointer ${isPinned ? "text-[#D97706] bg-[#FFFBEB] border border-[#FDE68A]" : "text-[#9CA3AF] hover:text-[#D97706] hover:bg-[#EFECE4]"}`}
                                   title={isPinned ? "Desfijar" : "Fijar Alumno"}
                                 >
-                                  <Pin className={`w-3.5 h-3.5 ${isPinned ? "fill-amber-500" : ""}`} />
+                                  <Pin className={`w-3.5 h-3.5 ${isPinned ? "fill-[#D97706]" : ""}`} />
                                 </button>
-                                <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-['Outfit'] font-black shrink-0 ${
-                                  idx === 0 ? "bg-amber-400 text-white shadow-xs" :
-                                  idx === 1 ? "bg-slate-300 text-white" :
-                                  idx === 2 ? "bg-amber-600 text-white" :
-                                  "bg-slate-100 text-slate-600 border border-slate-200"
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
+                                  idx === 0 ? "bg-[#D97706] text-white" :
+                                  idx === 1 ? "bg-[#6E7687] text-white" :
+                                  idx === 2 ? "bg-[#92400E] text-white" :
+                                  "bg-[#EFECE4] text-[#475063] border border-[#D5D0BC]"
                                 }`}>
                                   {idx < 3 ? <Medal className="w-3.5 h-3.5" /> : idx + 1}
                                 </div>
                                 <div className="min-w-0">
-                                  <span className="font-['Outfit'] font-bold text-xs sm:text-sm text-slate-900 block leading-tight truncate">
+                                  <span className="font-['Bricolage_Grotesque'] font-bold text-xs sm:text-sm text-[#14171F] block leading-tight truncate">
                                     {student.name}
                                   </span>
-                                  <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                                  <span className="text-[10px] font-mono uppercase text-[#6E7687] tracking-wider">
                                     Nv. {student.gami?.currentLevel || 1} · {student.gami?.rank?.name || "Estudiante"}
                                   </span>
                                 </div>
@@ -559,88 +582,112 @@ export default function PublicClassView() {
                             </td>
 
                             {/* Promedio Clases Normales */}
-                            <td className="px-4 py-4 text-center border-l border-slate-200 bg-slate-50/40">
+                            <td className="px-4 py-3.5 text-center border-l border-[#E2DEC9] bg-[#FBF9F5]/50">
                               {typeof student.classAvg === 'number' ? (
                                 <div className="flex flex-col items-center gap-1">
-                                  <div className="flex items-baseline gap-1">
-                                    <span className="font-['Outfit'] font-black text-base text-slate-900">
+                                  <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                                    <span className="font-bold text-base text-[#14171F]">
                                       {student.classAvg.toFixed(1)}
                                     </span>
-                                    <span className="text-[10px] font-bold text-slate-400">/ 10</span>
+                                    <span className="text-[10px] text-[#6E7687]">/ 10</span>
                                   </div>
-                                  <div className="w-16 bg-slate-200 rounded-full h-1 overflow-hidden">
+                                  <div className="w-16 bg-[#EFECE4] rounded-full h-1 overflow-hidden">
                                     <div
-                                      className="bg-blue-600 h-full rounded-full"
+                                      className="bg-[#3730A3] h-full rounded-full"
                                       style={{ width: `${Math.min(student.classAvg * 10, 100)}%` }}
                                     />
                                   </div>
                                 </div>
                               ) : (
-                                <span className="text-slate-300 font-bold text-xs">—</span>
+                                <span className="text-[#D5D0BC] font-mono text-xs">—</span>
                               )}
                             </td>
 
-                            {/* Promedio Exámenes / TPs */}
-                            <td className="px-4 py-4 text-center border-l border-slate-200 bg-purple-50/30">
+                            {/* Promedio Trabajos Prácticos */}
+                            <td className="px-3 py-3.5 text-center border-l border-[#E2DEC9] bg-[#ECFDF5]/35">
+                              {typeof student.tpAvg === 'number' ? (
+                                <div className="flex flex-col items-center gap-1">
+                                  <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                                    <span className="font-bold text-base text-[#065F46]">
+                                      {student.tpAvg.toFixed(1)}
+                                    </span>
+                                    <span className="text-[10px] text-[#6E7687]">/ 10</span>
+                                  </div>
+                                  <div className="w-14 bg-[#A7F3D0] rounded-full h-1 overflow-hidden">
+                                    <div
+                                      className="bg-[#059669] h-full rounded-full"
+                                      style={{ width: `${Math.min(student.tpAvg * 10, 100)}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="text-[#9CA3AF] font-mono text-xs">—</span>
+                              )}
+                            </td>
+
+                            {/* Promedio Exámenes */}
+                            <td className="px-3 py-3.5 text-center border-l border-[#E2DEC9] bg-[#EEF2FF]/35">
                               {typeof student.examAvg === 'number' ? (
                                 <div className="flex flex-col items-center gap-1">
-                                  <div className="flex items-baseline gap-1">
-                                    <span className="font-['Outfit'] font-black text-base text-purple-700">
+                                  <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                                    <span className="font-bold text-base text-[#3730A3]">
                                       {student.examAvg.toFixed(1)}
                                     </span>
-                                    <span className="text-[10px] font-bold text-purple-400">/ 10</span>
+                                    <span className="text-[10px] text-[#6E7687]">/ 10</span>
                                   </div>
-                                  <div className="w-16 bg-purple-200 rounded-full h-1 overflow-hidden">
+                                  <div className="w-14 bg-[#C7D2FE] rounded-full h-1 overflow-hidden">
                                     <div
-                                      className="bg-purple-600 h-full rounded-full"
+                                      className="bg-[#3730A3] h-full rounded-full"
                                       style={{ width: `${Math.min(student.examAvg * 10, 100)}%` }}
                                     />
                                   </div>
                                 </div>
                               ) : (
-                                <span className="text-slate-300 font-bold text-xs">— Sin exámenes —</span>
+                                <span className="text-[#9CA3AF] font-mono text-xs">—</span>
                               )}
                             </td>
 
-                            {/* Rendimiento General */}
-                            <td className="px-4 py-4 text-center border-l border-slate-200 bg-blue-50/40">
+                            {/* Promedio General */}
+                            <td className="px-3 py-3.5 text-center border-l border-[#E2DEC9] bg-[#EEF2FF]/60">
                               <div className="flex flex-col items-center gap-1">
-                                <div className="flex items-baseline gap-1">
-                                  <span className="font-['Outfit'] font-black text-base text-blue-700">
-                                    {Math.round(pct * 100)}%
+                                <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                                  <span className="font-bold text-base text-[#1E1B4B]">
+                                    {formatAverageScore(student.overallAvg)}
                                   </span>
-                                  <span className="text-[10px] font-bold text-blue-400">
-                                    ({student.total}/{student.max})
-                                  </span>
+                                  {student.overallPct !== null && (
+                                    <span className="text-[10px] text-[#475063]">
+                                      ({student.overallPct}%)
+                                    </span>
+                                  )}
                                 </div>
-                                <div className="w-16 bg-blue-200 rounded-full h-1 overflow-hidden">
+                                <div className="w-14 bg-[#C7D2FE] rounded-full h-1 overflow-hidden">
                                   <div
-                                    className="bg-gradient-to-r from-blue-600 to-indigo-600 h-full rounded-full"
-                                    style={{ width: `${pct * 100}%` }}
+                                    className="bg-[#3730A3] h-full rounded-full"
+                                    style={{ width: `${Math.round(pct * 100)}%` }}
                                   />
                                 </div>
                               </div>
                             </td>
 
                             {/* Condición */}
-                            <td className="px-4 py-4 text-center border-l border-slate-200">
-                              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-['Outfit'] font-black uppercase tracking-wider border ${
+                            <td className="px-4 py-3.5 text-center border-l border-[#E2DEC9]">
+                              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider border ${
                                 isHonor
-                                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                                  ? "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]"
                                   : isPassing
-                                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                  : "bg-rose-50 text-rose-800 border-rose-200"
+                                  ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
+                                  : "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
                               }`}>
-                                {isHonor ? "⭐ Promoción" : isPassing ? "✅ Aprobado" : "⏳ En Proceso"}
+                                {isHonor ? "Promoción" : isPassing ? "Aprobado" : "En Proceso"}
                               </span>
                             </td>
 
                             {/* Acción / Ver Detalle */}
-                            <td className="px-4 py-4 text-center border-l border-slate-200">
+                            <td className="px-4 py-3.5 text-center border-l border-[#E2DEC9]">
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); student.token && navigate(`/live/${student.token}`); }}
-                                className="px-2.5 py-1 rounded-xl text-xs font-['Outfit'] font-black uppercase tracking-wider transition-all cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900"
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer bg-[#EFECE4] text-[#14171F] hover:bg-[#E2DEC9] border border-[#D5D0BC]"
                               >
                                 Ver
                               </button>
@@ -654,14 +701,14 @@ export default function PublicClassView() {
               </div>
             ) : (
               /* Detailed Matrix Sheet: All Columns by Session with Badges & Divided Averages */
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="bg-white rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] overflow-hidden">
                 <div className="overflow-x-auto scroll-smooth">
                   <table className="w-full text-base border-collapse min-w-[700px]">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                      <tr className="bg-[#FBF9F5] text-[#475063] border-b border-[#E2DEC9]">
                         <th
                           rowSpan={2}
-                          className="text-left px-3 sm:px-5 py-2.5 sm:py-3 font-['Outfit'] font-black text-xs uppercase tracking-widest text-slate-800 sticky left-0 bg-slate-100 z-30 shadow-[3px_0_10px_-2px_rgba(0,0,0,0.08)] border-r border-slate-200 w-[160px] sm:w-[200px]"
+                          className="text-left px-4 sm:px-5 py-3 font-bold text-[10px] uppercase tracking-widest sticky left-0 bg-[#FBF9F5] z-30 border-r border-[#E2DEC9] w-[160px] sm:w-[200px]"
                         >
                           Alumno ({filteredStudents.length})
                         </th>
@@ -673,17 +720,17 @@ export default function PublicClassView() {
                             <th
                               key={session.id}
                               colSpan={sessionVisibleCrits.length}
-                              className="px-2.5 py-2 text-center border-l border-slate-200"
+                              className="px-2.5 py-2 text-center border-l border-[#E2DEC9]"
                             >
                               <div className="flex items-center justify-center gap-1.5">
-                                <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md border ${
+                                <span className={`text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded border ${
                                   sCuatrimestre === 2 
-                                    ? "bg-purple-100 text-purple-700 border-purple-200" 
-                                    : "bg-blue-100 text-blue-700 border-blue-200"
+                                    ? "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]" 
+                                    : "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
                                 }`}>
                                   {sCuatrimestre}ºC
                                 </span>
-                                <span className="font-['Outfit'] font-black text-xs sm:text-sm uppercase tracking-wider text-slate-800">
+                                <span className="font-['Bricolage_Grotesque'] font-bold text-xs sm:text-sm text-[#14171F]">
                                   {format(new Date(session.date + "T12:00:00"), "d 'de' MMM", { locale: es })}
                                 </span>
                               </div>
@@ -692,36 +739,43 @@ export default function PublicClassView() {
                         })}
                         <th
                           rowSpan={2}
-                          className="px-2.5 py-2.5 sm:py-3 text-center font-['Outfit'] font-black text-[11px] sm:text-xs uppercase tracking-wider text-slate-700 bg-slate-50/90 border-l border-slate-200 min-w-[90px]"
+                          className="px-2.5 py-3 text-center font-bold text-[10px] uppercase tracking-wider text-[#475063] bg-[#F6F5F0] border-l border-[#E2DEC9] min-w-[82px]"
                         >
                           <div>Prom. Clases</div>
-                          <div className="text-[10px] font-bold text-slate-400 mt-0.5">/ 10</div>
+                          <div className="text-[10px] font-mono text-[#6E7687] mt-0.5">/ 10</div>
                         </th>
                         <th
                           rowSpan={2}
-                          className="px-2.5 py-2.5 sm:py-3 text-center font-['Outfit'] font-black text-[11px] sm:text-xs uppercase tracking-wider text-purple-900 bg-purple-50/70 border-l border-slate-200 min-w-[100px]"
+                          className="px-2.5 py-3 text-center font-bold text-[10px] uppercase tracking-wider text-[#065F46] bg-[#ECFDF5]/60 border-l border-[#E2DEC9] min-w-[82px]"
                         >
-                          <div>Prom. Exám/TPs</div>
-                          <div className="text-[10px] font-bold text-purple-400 mt-0.5">/ 10</div>
+                          <div>Prom. TPs</div>
+                          <div className="text-[10px] font-mono text-[#065F46] mt-0.5">/ 10</div>
                         </th>
                         <th
                           rowSpan={2}
-                          className="px-3 sm:px-4 py-2.5 sm:py-3 text-center font-['Outfit'] font-black text-xs uppercase tracking-widest text-blue-700 bg-blue-100 border-l-2 border-blue-200 sticky right-0 z-30 shadow-[-3px_0_10px_-2px_rgba(0,0,0,0.08)] min-w-[95px] sm:min-w-[115px]"
+                          className="px-2.5 py-3 text-center font-bold text-[10px] uppercase tracking-wider text-[#3730A3] bg-[#EEF2FF]/60 border-l border-[#E2DEC9] min-w-[92px]"
                         >
-                          TOTAL
+                          <div>Prom. Exám.</div>
+                          <div className="text-[10px] font-mono text-[#6E7687] mt-0.5">/ 10</div>
+                        </th>
+                        <th
+                          rowSpan={2}
+                          className="px-3 sm:px-4 py-3 text-center font-bold text-[10px] uppercase tracking-widest text-[#3730A3] bg-[#EEF2FF] border-l-2 border-[#C7D2FE] sticky right-0 z-30 min-w-[95px] sm:min-w-[115px]"
+                        >
+                          PROM. GRAL
                         </th>
                       </tr>
-                      <tr className="border-b border-slate-200 bg-slate-50">
+                      <tr className="border-b border-[#E2DEC9] bg-[#F6F5F0]">
                         {visibleCriteria.map(crit => (
-                          <th key={crit.id} className={`px-2 py-2 text-center border-l border-slate-200 min-w-[90px] ${crit.meta.headerClass}`}>
+                          <th key={crit.id} className={`px-2 py-2 text-center border-l border-[#E2DEC9] min-w-[90px] ${crit.meta.headerClass}`}>
                             <div className="flex flex-col items-center gap-1">
-                              <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md border ${crit.meta.badgeClass}`}>
+                              <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${crit.meta.badgeClass}`}>
                                 {crit.meta.icon} {crit.meta.shortLabel}
                               </span>
-                              <div className="text-[10px] sm:text-xs font-['Outfit'] font-black text-slate-800 uppercase tracking-wider truncate max-w-[110px] mx-auto leading-tight" title={crit.cleanName}>
+                              <div className="text-[11px] font-['Bricolage_Grotesque'] font-bold text-[#14171F] truncate max-w-[110px] mx-auto leading-tight" title={crit.cleanName}>
                                 {crit.cleanName}
                               </div>
-                              <div className="text-[9px] font-bold text-slate-400">
+                              <div className="text-[9px] font-mono font-semibold text-[#6E7687]">
                                 MÁX: {crit.max_score}
                               </div>
                             </div>
@@ -730,51 +784,51 @@ export default function PublicClassView() {
                       </tr>
                     </thead>
 
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#E2DEC9]/70">
                       {filteredStudents.map((student, idx) => {
-                        const pct = calculateOverallPercentage(student.total, student.max);
+                        const pct = student.overallPct !== null ? student.overallPct / 100 : calculateOverallPercentage(student.total, student.max);
                         const isPinned = student.cs_id === pinnedStudent;
                         
                         return (
                         <tr
                           key={student.cs_id}
                           onClick={() => student.token && navigate(`/live/${student.token}`)}
-                          className={`cursor-pointer transition-colors group hover:bg-blue-50/40 ${isPinned ? "bg-blue-50/60" : "bg-white"}`}
+                          className={`cursor-pointer transition-colors group hover:bg-[#FBF9F5] ${isPinned ? "bg-[#EEF2FF]/60" : "bg-white"}`}
                         >
-                          <td className={`px-3 sm:px-5 py-3.5 sm:py-4 sticky left-0 z-10 shadow-[3px_0_10px_-2px_rgba(0,0,0,0.08)] border-r border-slate-200 transition-colors group-hover:bg-slate-50 w-[170px] sm:w-[220px] ${isPinned ? "bg-blue-50" : "bg-white"}`}>
+                          <td className={`px-3 sm:px-5 py-3.5 sticky left-0 z-10 border-r border-[#E2DEC9] transition-colors group-hover:bg-[#FBF9F5] w-[170px] sm:w-[220px] ${isPinned ? "bg-[#EEF2FF]" : "bg-white"}`}>
                             <div className="flex items-center gap-2 sm:gap-3">
                               <button 
                                 onClick={(e) => { e.stopPropagation(); togglePin(student.cs_id); }}
-                                className={`p-1.5 rounded-xl transition-all outline-none shrink-0 ${isPinned ? "text-amber-500 bg-amber-50 shadow-xs" : "text-slate-300 hover:text-amber-500 hover:bg-slate-100"}`}
+                                className={`p-1.5 rounded-lg transition-colors outline-none shrink-0 cursor-pointer ${isPinned ? "text-[#D97706] bg-[#FFFBEB] border border-[#FDE68A]" : "text-[#9CA3AF] hover:text-[#D97706] hover:bg-[#EFECE4]"}`}
                                 title={isPinned ? "Desfijar" : "Fijar Alumno"}
                               >
-                                <Pin className={`w-3.5 h-3.5 ${isPinned ? "fill-amber-500" : ""}`} />
+                                <Pin className={`w-3.5 h-3.5 ${isPinned ? "fill-[#D97706]" : ""}`} />
                               </button>
                               
-                              <div className={`w-7 h-7 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-xs font-['Outfit'] font-black shadow-xs shrink-0 ${
-                                isPinned ? "bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-blue-500/20" :
-                                idx === 0 ? "bg-gradient-to-br from-amber-400 to-yellow-500 text-white shadow-amber-500/20" :
-                                idx === 1 ? "bg-gradient-to-br from-slate-300 to-slate-400 text-white" :
-                                idx === 2 ? "bg-gradient-to-br from-amber-600 to-amber-700 text-white" :
-                                "bg-slate-100 text-slate-600 border border-slate-200"
+                              <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
+                                isPinned ? "bg-[#3730A3] text-white" :
+                                idx === 0 ? "bg-[#D97706] text-white" :
+                                idx === 1 ? "bg-[#6E7687] text-white" :
+                                idx === 2 ? "bg-[#92400E] text-white" :
+                                "bg-[#EFECE4] text-[#475063] border border-[#D5D0BC]"
                               }`}>
-                                {idx < 3 && !isPinned ? <Medal className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : idx + 1}
+                                {idx < 3 && !isPinned ? <Medal className="w-3.5 h-3.5" /> : idx + 1}
                               </div>
                               
                               <div className="flex flex-col justify-center min-w-0 flex-1">
                                 <span 
-                                  className="font-['Outfit'] font-bold text-xs sm:text-sm text-slate-900 tracking-tight truncate leading-tight block w-full"
+                                  className="font-['Bricolage_Grotesque'] font-bold text-xs sm:text-sm text-[#14171F] tracking-tight truncate leading-tight block w-full"
                                   title={student.name}
                                 >
                                   {student.name}
                                 </span>
                                 <div className="flex items-center gap-1.5 mt-0.5">
-                                  <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200/80">
+                                  <span className="text-[9px] font-mono font-bold uppercase px-1.5 rounded bg-[#EFECE4] text-[#475063] border border-[#D5D0BC]">
                                     Nv. {student.gami?.currentLevel || 1}
                                   </span>
                                   {student.gami?.streak > 1 && (
-                                    <span className="text-[9px] font-black text-amber-600 flex items-center gap-0.5">
-                                      <Flame className="w-2.5 h-2.5 fill-amber-500" /> {student.gami.streak}
+                                    <span className="text-[9px] font-mono font-bold text-[#D97706] flex items-center gap-0.5 tabular-nums">
+                                      <Flame className="w-2.5 h-2.5 fill-[#D97706]" /> {student.gami.streak}
                                     </span>
                                   )}
                                 </div>
@@ -785,60 +839,73 @@ export default function PublicClassView() {
                           {visibleCriteria.map(crit => {
                             const score = student.grades?.[crit.id];
                             return (
-                              <td key={crit.id} className="px-2 py-3 text-center border-l border-slate-100 group-hover:border-slate-200 transition-colors">
+                              <td key={crit.id} className="px-2 py-3 text-center border-l border-[#E2DEC9]/70 transition-colors">
                                 {score != null ? (
                                   <div className="inline-flex flex-col items-center justify-center">
-                                    <span className={`w-8 h-8 rounded-xl font-['Outfit'] font-extrabold text-sm flex items-center justify-center border transition-transform group-hover:scale-105 ${getScoreBadge(Number(score), crit.max_score || 10)}`}>
+                                    <span className={`w-8 h-8 rounded-lg font-mono font-bold tabular-nums text-sm flex items-center justify-center border ${getScoreBadge(Number(score), crit.max_score || 10)}`}>
                                       {score}
                                     </span>
                                   </div>
                                 ) : (
-                                  <span className="text-slate-300 font-bold text-xs">—</span>
+                                  <span className="text-[#D5D0BC] font-mono text-xs">—</span>
                                 )}
                               </td>
                             );
                           })}
                           
                           {/* Promedio Clases */}
-                          <td className="px-3 py-3 text-center border-l border-slate-200 bg-slate-50/40">
+                          <td className="px-2.5 py-3 text-center border-l border-[#E2DEC9] bg-[#FBF9F5]/60">
                             {typeof student.classAvg === 'number' ? (
-                              <span className="font-['Outfit'] font-black text-sm text-slate-800">
+                              <span className="font-mono font-bold tabular-nums text-sm text-[#14171F]">
                                 {student.classAvg.toFixed(1)}
                               </span>
                             ) : (
-                              <span className="text-slate-300 font-bold text-xs">—</span>
+                              <span className="text-[#D5D0BC] font-mono text-xs">—</span>
                             )}
                           </td>
 
-                          {/* Promedio Exámenes / TPs */}
-                          <td className="px-3 py-3 text-center border-l border-slate-200 bg-purple-50/30">
+                          {/* Promedio TPs */}
+                          <td className="px-2.5 py-3 text-center border-l border-[#E2DEC9] bg-[#ECFDF5]/35">
+                            {typeof student.tpAvg === 'number' ? (
+                              <span className="font-mono font-bold tabular-nums text-sm text-[#065F46]">
+                                {student.tpAvg.toFixed(1)}
+                              </span>
+                            ) : (
+                              <span className="text-[#D5D0BC] font-mono text-xs">—</span>
+                            )}
+                          </td>
+
+                          {/* Promedio Exámenes */}
+                          <td className="px-2.5 py-3 text-center border-l border-[#E2DEC9] bg-[#EEF2FF]/35">
                             {typeof student.examAvg === 'number' ? (
-                              <span className="font-['Outfit'] font-black text-sm text-purple-700">
+                              <span className="font-mono font-bold tabular-nums text-sm text-[#3730A3]">
                                 {student.examAvg.toFixed(1)}
                               </span>
                             ) : (
-                              <span className="text-slate-300 font-bold text-xs">—</span>
+                              <span className="text-[#D5D0BC] font-mono text-xs">—</span>
                             )}
                           </td>
 
-                          {/* TOTAL Sticky Right */}
-                          <td className={`px-3 sm:px-4 py-3 text-center sticky right-0 z-10 border-l-2 border-blue-200 shadow-[-3px_0_10px_-2px_rgba(0,0,0,0.08)] ${isPinned ? "bg-blue-50" : "bg-white group-hover:bg-slate-50"}`}>
+                          {/* PROM. GRAL Sticky Right */}
+                          <td className={`px-3 sm:px-4 py-3 text-center sticky right-0 z-10 border-l-2 border-[#C7D2FE] ${isPinned ? "bg-[#EEF2FF]" : "bg-white group-hover:bg-[#FBF9F5]"}`}>
                             <div className="flex flex-col items-center gap-0.5">
-                              <div className="flex items-baseline gap-1">
-                                <span className="font-['Outfit'] font-black text-sm sm:text-base text-blue-700">
-                                  {student.total}
+                              <div className="flex items-baseline gap-1 font-mono tabular-nums">
+                                <span className="font-bold text-sm sm:text-base text-[#3730A3]">
+                                  {formatAverageScore(student.overallAvg)}
                                 </span>
-                                <span className="text-[10px] font-bold text-slate-400">
-                                  / {student.max}
+                                <span className="text-[10px] text-[#6E7687]">
+                                  / 10
                                 </span>
-                                <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-1 py-0.2 rounded border border-blue-200/60 ml-0.5">
-                                  {Math.round(pct * 100)}%
-                                </span>
+                                {student.overallPct !== null && (
+                                  <span className="text-[9px] font-bold text-[#3730A3] bg-[#EEF2FF] px-1 rounded border border-[#C7D2FE] ml-0.5">
+                                    {student.overallPct}%
+                                  </span>
+                                )}
                               </div>
-                              <div className="w-14 sm:w-16 bg-slate-100 rounded-full h-1 overflow-hidden mt-0.5">
+                              <div className="w-14 sm:w-16 bg-[#EFECE4] rounded-full h-1 overflow-hidden mt-0.5">
                                 <div 
-                                  className="bg-gradient-to-r from-blue-600 to-indigo-600 h-full rounded-full transition-all duration-500" 
-                                  style={{ width: `${pct * 100}%` }}
+                                  className="bg-[#3730A3] h-full rounded-full transition-[width] duration-500" 
+                                  style={{ width: `${Math.round(pct * 100)}%` }}
                                 />
                               </div>
                             </div>
@@ -853,17 +920,15 @@ export default function PublicClassView() {
             )}
 
             {/* Mobile Scroll Hint */}
-            <div className="md:hidden flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-400 py-1">
-              <span>👈</span>
-              <span>Deslizá para ver todas las columnas</span>
-              <span>👉</span>
+            <div className="md:hidden flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#6E7687] py-1">
+              <span>← Deslizá para ver todas las columnas →</span>
             </div>
           </div>
         ) : (
-          /* Cards View for Mobile/Alternative - Ultra Premium Aesthetic */
-          <div key={animKey} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 lg:gap-8 max-w-7xl mx-auto">
+          /* Cards View for Mobile/Alternative */
+          <div key={animKey} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 max-w-7xl mx-auto">
             {filteredStudents.map((st, idx) => {
-              const pct = calculateOverallPercentage(st.total, st.max);
+              const pct = st.overallPct !== null ? st.overallPct / 100 : calculateOverallPercentage(st.total, st.max);
               const isPinned = st.cs_id === pinnedStudent;
               const isTop3 = idx < 3 && !isPinned;
 

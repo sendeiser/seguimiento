@@ -181,10 +181,10 @@ export default function PokemonCard({
                             key={delta}
                             type="button"
                             onClick={() => setPriceDraft(prev => Math.max(0, (parseInt(prev, 10) || 0) + delta))}
-                            className={`px-1.5 py-0.5 text-[9px] font-black rounded-md border transition-colors cursor-pointer ${
+                            className={`px-1.5 py-0.5 text-[9px] font-mono font-bold rounded-md border transition-colors cursor-pointer ${
                               isDark 
-                                ? 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-amber-500/20 hover:text-amber-400' 
-                                : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-amber-100 hover:text-amber-800'
+                                ? 'bg-[#1E2230] text-[#FDE68A] border-[#2A2E3D] hover:bg-[#D97706]/20 hover:text-white' 
+                                : 'bg-[#F6F5F0] text-[#475063] border-[#D5D0BC] hover:bg-[#FFFBEB] hover:text-[#92400E]'
                             }`}
                           >
                             {delta > 0 ? `+${delta}` : delta}

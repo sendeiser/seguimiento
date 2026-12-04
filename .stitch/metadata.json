@@ -1,0 +1,45 @@
+{
+  "name": "projects/2021917517416604210",
+  "projectId": "2021917517416604210",
+  "title": "Notyx Edu - Editorial & Tactile Academic Console",
+  "visibility": "PRIVATE",
+  "projectType": "PROJECT_DESIGN",
+  "origin": "MCP",
+  "designSystemId": "assets/15225389790211875878",
+  "lastSyncTime": "2026-11-27T20:39:00-03:00",
+  "designTheme": {
+    "colorMode": "LIGHT",
+    "headlineFont": "BRICOLAGE_GROTESQUE",
+    "bodyFont": "PLUS_JAKARTA_SANS",
+    "labelFont": "JETBRAINS_MONO",
+    "roundness": "ROUND_TWELVE",
+    "customColor": "#3730A3",
+    "overridePrimaryColor": "#3730A3",
+    "overrideSecondaryColor": "#059669",
+    "overrideTertiaryColor": "#D97706",
+    "overrideNeutralColor": "#F6F5F0"
+  },
+  "screens": {
+    "teacher-console": {
+      "id": "b8548f5a6ac04d3a954221aab4577311",
+      "sourceScreen": "projects/2021917517416604210/screens/b8548f5a6ac04d3a954221aab4577311",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2658
+    },
+    "student-hub": {
+      "id": "3eb5224b58544328bc549d39aa92a400",
+      "sourceScreen": "projects/2021917517416604210/screens/3eb5224b58544328bc549d39aa92a400",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 2884
+    },
+    "tutor-bulletin": {
+      "id": "669a033dcb94467c972692de9bdbe469",
+      "sourceScreen": "projects/2021917517416604210/screens/669a033dcb94467c972692de9bdbe469",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 3596
+    }
+  }
+}

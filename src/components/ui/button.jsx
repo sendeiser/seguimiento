@@ -5,10 +5,10 @@ const Button = React.forwardRef(({ className, variant = "default", size = "defau
   const variants = {
     default: "btn btn-primary btn-md",
     destructive: "btn btn-destructive btn-md",
-    outline: "btn btn-secondary btn-md bg-transparent",
+    outline: "btn btn-secondary btn-md",
     secondary: "btn btn-secondary btn-md",
     ghost: "btn btn-ghost btn-md",
-    link: "text-primary underline-offset-4 hover:underline",
+    link: "text-[#3730A3] underline-offset-4 hover:underline",
   }
   const sizes = {
     default: "",
@@ -22,7 +22,7 @@ const Button = React.forwardRef(({ className, variant = "default", size = "defau
       className={cn(
         variants[variant],
         sizes[size],
-        "touch-target shrink-0 active:scale-95 transition-transform duration-150",
+        "touch-target shrink-0 active:scale-[0.98] transition-[transform,background-color,border-color,box-shadow] duration-150",
         className
       )}
       ref={ref}

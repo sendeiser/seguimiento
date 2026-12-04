@@ -604,42 +604,35 @@ export default function LiveSession() {
   };
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50">
-      <div className="relative">
-        <div className="w-12 h-12 rounded-full animate-spin border-4 border-blue-600 border-t-transparent" />
-      </div>
+    <div className="min-h-screen flex items-center justify-center bg-[#F6F5F0]">
+      <div className="w-10 h-10 rounded-full animate-spin border-2 border-[#3730A3] border-t-transparent" />
     </div>
   );
 
   return (
-    <div className="min-h-screen p-4 md:p-6 relative bg-slate-50 font-sans">
-      {/* Background Effects */}
-      <div className="fixed inset-0 -z-10 pointer-events-none">
-        <div className="absolute top-[-10%] left-[10%] w-[50vw] h-[50vw] rounded-full bg-blue-200/40 blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[10%] w-[50vw] h-[50vw] rounded-full bg-indigo-200/40 blur-[120px]" />
-      </div>
-
+    <div className="min-h-screen p-4 md:p-6 relative bg-[#F6F5F0] text-[#14171F]">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-3.5">
           <Link to={`/class/${session.class_id}`}>
             <button
               type="button"
-              className="w-11 h-11 rounded-2xl transition-all active:scale-95 bg-white/90 backdrop-blur-xl border border-slate-200/80 hover:bg-slate-100 flex items-center justify-center shadow-2xs cursor-pointer"
+              className="w-10 h-10 rounded-xl transition-[background-color,border-color,transform] duration-150 active:scale-95 bg-white border border-[#E2DEC9] hover:bg-[#FBF9F5] flex items-center justify-center shadow-[0_1px_2px_rgba(20,23,31,0.04)] cursor-pointer"
+              aria-label="Volver al curso"
             >
-              <ArrowLeft className="w-5 h-5 text-slate-700" />
+              <ArrowLeft className="w-4 h-4 text-[#14171F]" />
             </button>
           </Link>
           <div>
-            <h1 className="text-2xl md:text-3xl font-['Outfit'] font-black text-slate-900 tracking-[-0.025em] leading-tight">
+            <h1 className="text-2xl md:text-3xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-[-0.025em] leading-tight">
               Evaluación en Vivo
             </h1>
-            <p className="font-medium text-xs mt-0.5 flex items-center gap-2 flex-wrap text-slate-600">
+            <p className="font-medium text-xs mt-0.5 flex items-center gap-2 flex-wrap text-[#475063]">
               <span>{className} · {format(new Date(session.date + "T12:00:00"), "d 'de' MMMM", { locale: es })}</span>
-              <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${
+              <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-lg border ${
                 (session.cuatrimestre || (new Date(session.date).getMonth() >= 6 ? 2 : 1)) === 2 
-                  ? "bg-purple-50 text-purple-800 border-purple-200" 
-                  : "bg-blue-50 text-blue-800 border-blue-200"
+                  ? "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]" 
+                  : "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
               }`}>
                 {(session.cuatrimestre || (new Date(session.date).getMonth() >= 6 ? 2 : 1))}º Cuatrimestre
               </span>
@@ -651,7 +644,8 @@ export default function LiveSession() {
                     supabase.from("sessions").update({ date: newDate }).eq("id", id).then(() => setSession(prev => ({...prev, date: newDate})));
                   }
                 }}
-                className="p-1 rounded-lg transition-all active:scale-95 bg-slate-100 border border-slate-200/80 text-slate-600 cursor-pointer"
+                className="p-1 rounded-lg transition-colors bg-[#EFECE4] border border-[#D5D0BC] text-[#475063] hover:text-[#14171F] cursor-pointer"
+                title="Editar fecha de sesión"
               >
                 <Pencil className="w-3 h-3" />
               </button>
@@ -666,9 +660,9 @@ export default function LiveSession() {
               placeholder="Buscar alumno..." 
               value={searchTerm} 
               onChange={(e) => { setSearchTerm(e.target.value); setFocusIndex(0); }}
-              className="w-full bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl pl-10 pr-4 py-2 text-xs font-medium text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-500/10 transition-all shadow-2xs"
+              className="w-full bg-white border border-[#D5D0BC] rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-[#14171F] placeholder-[#6E7687] outline-none focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/15 transition-[border-color,box-shadow] duration-150"
             />
-            <Users className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Users className="w-4 h-4 text-[#6E7687] absolute left-3.5 top-1/2 -translate-y-1/2" />
           </div>
 
           <div className="apple-segmented-control">
@@ -692,71 +686,70 @@ export default function LiveSession() {
         </div>
       </div>
 
-      <div className="bg-white/90 backdrop-blur-2xl rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] overflow-hidden">
         {/* Executive Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-6 sm:p-7 gap-4 border-b border-slate-100 bg-slate-50/50">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-5 sm:p-6 gap-4 border-b border-[#E2DEC9] bg-[#FBF9F5]">
           <div>
-            <div className="flex items-center gap-3">
-              <h2 className="font-['Outfit'] font-black text-xl text-slate-900 tracking-tight">Planilla de Evaluaciones</h2>
+            <div className="flex items-center gap-3 flex-wrap">
+              <h2 className="font-['Bricolage_Grotesque'] font-extrabold text-xl text-[#14171F] tracking-tight">Planilla de Evaluaciones</h2>
               {/* Online / Offline Status Badge */}
-              <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1 border ${
+              <span className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-full flex items-center gap-1 border ${
                 isOnline 
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200" 
-                  : "bg-amber-50 text-amber-900 border-amber-200 animate-pulse"
+                  ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]" 
+                  : "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]"
               }`}>
-                {isOnline ? <Wifi className="w-3 h-3 text-emerald-500" /> : <WifiOff className="w-3 h-3 text-amber-500" />}
+                {isOnline ? <Wifi className="w-3 h-3 text-[#059669]" /> : <WifiOff className="w-3 h-3 text-[#D97706]" />}
                 {isOnline ? "En línea" : `Sin conexión (${pendingQueueCount} pend.)`}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Navegá rápidamente entre celdas con [Enter] o [Tab]
+            <p className="text-xs text-[#6E7687] mt-0.5">
+              Navegá rápidamente entre celdas con <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EFECE4] border border-[#D5D0BC]">Enter</kbd> o <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#EFECE4] border border-[#D5D0BC]">Tab</kbd>
             </p>
           </div>
           
           <div className="flex flex-wrap items-center gap-2">
             <Button
               onClick={() => exportClassToCSV(className || "Clase", students, criteria, grades, attendance, "all", observations)}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-2xl h-11 px-4 font-bold flex items-center gap-2 text-xs transition-all border border-slate-200/80 active:scale-95 cursor-pointer shadow-2xs"
+              className="bg-[#EFECE4] hover:bg-[#E2DEC9] text-[#14171F] rounded-xl h-10 px-4 font-semibold flex items-center gap-2 text-xs transition-[background-color,transform] duration-150 border border-[#D5D0BC] active:scale-95 cursor-pointer"
             >
-              <Download className="w-4 h-4 text-emerald-600" /> Excel / CSV
+              <Download className="w-4 h-4 text-[#059669]" /> Excel / CSV
             </Button>
-            <Button onClick={handleAddCriteria} className="bg-blue-600 hover:bg-blue-700 text-white rounded-2xl h-12 px-6 font-black shadow-lg shadow-blue-500/20 flex items-center gap-2 text-xs uppercase tracking-wider transition-all">
-              <PlusCircle className="w-5 h-5" /> Agregar Criterio
+            <Button onClick={handleAddCriteria} className="bg-[#3730A3] hover:bg-[#2A2380] text-white rounded-xl h-10 px-5 font-semibold shadow-[0_1px_3px_rgba(55,48,163,0.22)] flex items-center gap-2 text-xs tracking-wide transition-[background-color,transform] duration-150 cursor-pointer">
+              <PlusCircle className="w-4 h-4" /> Agregar Criterio
             </Button>
           </div>
         </div>
 
         {/* Attendance & Pedagogical Observations Control Panel */}
-        <div className="p-4 sm:p-6 bg-slate-50/70 border-b border-slate-200/80 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 bg-[#EFECE4] border-b border-[#E2DEC9] space-y-3.5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Tally Metrics */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 mr-1">Asistencia:</span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mr-1">Asistencia:</span>
               
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{attStats.present} Presentes</span>
-                <span className="text-emerald-500/80 font-bold ml-0.5">({attendanceRate}%)</span>
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] text-xs font-mono font-bold tabular-nums">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
+                <span>{attStats.present} Pres. ({attendanceRate}%)</span>
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-black">
-                <Clock className="w-3.5 h-3.5 text-amber-600" />
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] text-xs font-mono font-bold tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-[#D97706]" />
                 <span>{attStats.late} Tardes</span>
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-black">
-                <AlertCircle className="w-3.5 h-3.5 text-purple-600" />
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE] text-xs font-mono font-bold tabular-nums">
+                <AlertCircle className="w-3.5 h-3.5" />
                 <span>{attStats.justified} Justif.</span>
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-xs font-black">
-                <X className="w-3.5 h-3.5 text-rose-600" />
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] text-xs font-mono font-bold tabular-nums">
+                <X className="w-3.5 h-3.5 text-[#DC2626]" />
                 <span>{attStats.absent} Ausentes</span>
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-black">
-                <MessageSquareQuote className="w-3.5 h-3.5 text-indigo-600" />
-                <span>{attStats.withObs} con notas</span>
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white text-[#14171F] border border-[#D5D0BC] text-xs font-mono font-bold tabular-nums">
+                <MessageSquareQuote className="w-3.5 h-3.5 text-[#3730A3]" />
+                <span>{attStats.withObs} notas</span>
               </div>
             </div>
 
@@ -766,41 +759,41 @@ export default function LiveSession() {
                 variant="outline"
                 size="sm"
                 onClick={() => markAllAttendance("present")}
-                className="rounded-xl font-bold text-xs h-9 px-3 border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 gap-1.5"
+                className="rounded-lg font-semibold text-xs h-9 px-3 bg-white border-[#D5D0BC] text-[#14171F] hover:bg-[#ECFDF5] hover:text-[#065F46] hover:border-[#A7F3D0] gap-1.5 cursor-pointer"
                 title="Marcar todos como presentes"
               >
-                <CheckSquare className="w-3.5 h-3.5 text-emerald-600" /> Marcar Todos Presentes
+                <CheckSquare className="w-3.5 h-3.5 text-[#059669]" /> Todos Presentes
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => markAllAttendance("absent")}
-                className="rounded-xl font-bold text-xs h-9 px-3 border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300 gap-1.5"
+                className="rounded-lg font-semibold text-xs h-9 px-3 bg-white border-[#D5D0BC] text-[#14171F] hover:bg-[#FEF2F2] hover:text-[#991B1B] hover:border-[#FECACA] gap-1.5 cursor-pointer"
                 title="Marcar todos como ausentes"
               >
-                <X className="w-3.5 h-3.5 text-rose-500" /> Marcar Todos Ausentes
+                <X className="w-3.5 h-3.5 text-[#DC2626]" /> Todos Ausentes
               </Button>
             </div>
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 mr-2 shrink-0">Filtrar lista:</span>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar text-xs">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mr-1 shrink-0">Filtrar:</span>
             {[
               { id: "all", label: `Todos (${students.length})` },
               { id: "present", label: `Presentes (${attStats.present})` },
               { id: "late", label: `Tardes (${attStats.late})` },
               { id: "justified", label: `Justificados (${attStats.justified})` },
               { id: "absent", label: `Ausentes (${attStats.absent})` },
-              { id: "with_obs", label: `Con Observación (${attStats.withObs})` }
+              { id: "with_obs", label: `Con Nota (${attStats.withObs})` }
             ].map(f => (
               <button
                 key={f.id}
                 onClick={() => setAttendanceFilter(f.id)}
-                className={`px-3 py-1.5 rounded-xl font-black text-[11px] transition-all shrink-0 ${
+                className={`px-3 py-1 rounded-lg font-semibold text-[11px] transition-[background-color,color,border-color] duration-150 shrink-0 border cursor-pointer ${
                   attendanceFilter === f.id
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80"
+                    ? "bg-[#14171F] text-white border-[#14171F]"
+                    : "bg-white text-[#475063] hover:bg-[#FBF9F5] border-[#D5D0BC]"
                 }`}
               >
                 {f.label}
@@ -811,92 +804,89 @@ export default function LiveSession() {
         
         <div className="p-0">
           {criteria.length === 0 ? (
-            <div className="py-24 text-center px-6">
-              <div className="relative inline-block mb-6">
-                <div className="absolute inset-0 rounded-[3rem] blur-xl opacity-30 bg-blue-600" />
-                <div className="relative w-20 h-20 rounded-[3rem] bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <PlusCircle className="w-10 h-10" />
-                </div>
+            <div className="py-20 text-center px-6">
+              <div className="w-16 h-16 rounded-2xl bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE] flex items-center justify-center mx-auto mb-4">
+                <PlusCircle className="w-8 h-8" />
               </div>
-              <p className="font-['Outfit'] font-black text-2xl text-slate-900">No hay criterios de evaluación</p>
-              <p className="font-['DM_Sans'] font-medium mt-2 text-slate-500">Definí los aspectos a evaluar en la clase de hoy</p>
-              <Button onClick={handleAddCriteria} className="bg-blue-600 text-white mt-8 gap-2 rounded-2xl h-12 px-8 font-black uppercase text-xs tracking-wider shadow-lg shadow-blue-500/20">
-                <PlusCircle className="w-5 h-5" /> Crear Criterio
+              <p className="font-['Bricolage_Grotesque'] font-extrabold text-xl text-[#14171F]">No hay criterios de evaluación</p>
+              <p className="font-medium mt-1.5 text-sm text-[#475063]">Definí los aspectos a evaluar en la clase de hoy</p>
+              <Button onClick={handleAddCriteria} className="bg-[#3730A3] hover:bg-[#2A2380] text-white mt-6 gap-2 rounded-xl h-11 px-6 font-semibold text-xs tracking-wide cursor-pointer">
+                <PlusCircle className="w-4 h-4" /> Crear Criterio
               </Button>
             </div>
           ) : filteredStudents.length === 0 ? (
-            <div className="py-24 text-center">
-              <Users className="w-16 h-16 mx-auto mb-4 text-slate-300" />
-              <p className="font-['Outfit'] font-black text-slate-500">No se encontraron alumnos con el filtro seleccionado</p>
+            <div className="py-20 text-center">
+              <Users className="w-14 h-14 mx-auto mb-3 text-[#D5D0BC]" />
+              <p className="font-['Bricolage_Grotesque'] font-bold text-[#6E7687]">No se encontraron alumnos con el filtro seleccionado</p>
             </div>
           ) : viewMode === "table" ? (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 text-slate-800 border-b border-slate-200">
-                    <th onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")} className="text-left px-6 py-5 font-['Outfit'] font-black text-xs uppercase tracking-widest text-slate-800 cursor-pointer hover:text-blue-600 transition-colors w-72">
-                      Alumno & Asistencia
+                  <tr className="bg-[#FBF9F5] text-[#14171F] border-b border-[#E2DEC9]">
+                    <th onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")} className="text-left px-6 py-4 font-bold text-[10px] uppercase tracking-widest text-[#475063] cursor-pointer hover:text-[#3730A3] transition-colors w-72">
+                      Alumno &amp; Asistencia
                     </th>
                     {criteria.map(c => {
                       const type = getCriteriaType(c.name);
                       const typeMeta = getCriteriaTypeMeta(type);
                       const cleanName = getCriteriaCleanName(c.name);
                       return (
-                        <th key={c.id} className="px-4 py-4 text-center font-['Outfit'] font-black text-xs uppercase tracking-widest text-slate-800 relative group border-l border-slate-200 min-w-[145px]">
-                          <div className="flex flex-col items-center gap-1.5">
-                            <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-md border flex items-center gap-1 shadow-2xs ${typeMeta.badgeClass}`}>
+                        <th key={c.id} className="px-4 py-3.5 text-center font-bold text-xs relative group border-l border-[#E2DEC9] min-w-[145px]">
+                          <div className="flex flex-col items-center gap-1">
+                            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border flex items-center gap-1 ${typeMeta.badgeClass}`}>
                               <span>{typeMeta.icon}</span>
                               <span>{typeMeta.shortLabel}</span>
                             </span>
-                            <div className="truncate font-black text-sm text-slate-900 max-w-[140px]" title={c.name}>
+                            <div className="truncate font-['Bricolage_Grotesque'] font-bold text-sm text-[#14171F] max-w-[140px]" title={c.name}>
                               {cleanName}
                             </div>
-                            <div className="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md inline-block">
+                            <div className="text-[10px] font-mono font-semibold text-[#6E7687] bg-white border border-[#E2DEC9] px-2 py-0.5 rounded-md inline-block">
                               Máx: {c.max_score}
                             </div>
                           </div>
-                          <button onClick={() => handleFillMaxGrades(c)} title="Llenar nota máxima" className="absolute top-2 left-2 p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-all bg-emerald-500 hover:bg-emerald-600 text-white shadow-md cursor-pointer">
+                          <button onClick={() => handleFillMaxGrades(c)} title="Llenar nota máxima" className="absolute top-2 left-2 p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity bg-[#059669] hover:bg-[#047857] text-white cursor-pointer">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           </button>
-                          <button onClick={() => handleDeleteCriteria(c.id)} title="Eliminar criterio" className="absolute top-2 right-2 p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-all bg-rose-500 hover:bg-rose-600 text-white shadow-md cursor-pointer">
+                          <button onClick={() => handleDeleteCriteria(c.id)} title="Eliminar criterio" className="absolute top-2 right-2 p-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity bg-[#DC2626] hover:bg-[#B91C1C] text-white cursor-pointer">
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </th>
                       );
                     })}
-                    <th className="hidden sm:table-cell px-4 py-5 text-center font-['Outfit'] font-black text-xs uppercase tracking-widest text-slate-800 border-l border-slate-200 w-32">
+                    <th className="hidden sm:table-cell px-4 py-4 text-center font-bold text-[10px] uppercase tracking-widest text-[#475063] border-l border-[#E2DEC9] w-32">
                       Tendencia
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E2DEC9]/70">
                     {filteredStudents.map((student, sIdx) => {
                       const names = student.name.split(" ");
                       const mobileName = names.length > 1 ? `${names[0]} ${names[1][0]}.` : names[0];
                       const studentObs = observations[student.cs_id] || attendance[student.cs_id]?.observation;
 
                       return (
-                        <tr key={student.cs_id} className="group hover:bg-slate-50/80 transition-colors">
-                          <td className="px-6 py-4">
+                        <tr key={student.cs_id} className="group hover:bg-[#FBF9F5] transition-colors">
+                          <td className="px-6 py-3.5">
                             <div className="space-y-2">
                               {/* Top row: Avatar + Name + Report button */}
                               <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-['Outfit'] font-black text-sm flex items-center justify-center shadow-md shadow-indigo-500/10 shrink-0">
+                                <div className="w-9 h-9 rounded-xl bg-[#14171F] text-white font-['Bricolage_Grotesque'] font-bold text-sm flex items-center justify-center shrink-0">
                                   {student.name[0].toUpperCase()}
                                 </div>
                                 <div className="flex items-center gap-2 min-w-0 flex-1">
-                                  <span className="font-['Outfit'] font-extrabold text-sm text-slate-900 tracking-tight truncate">
+                                  <span className="font-['Bricolage_Grotesque'] font-bold text-sm text-[#14171F] tracking-tight truncate">
                                     <span className="sm:hidden">{mobileName}</span>
                                     <span className="hidden sm:inline">{student.name}</span>
                                   </span>
                                   {student.dni && (
-                                    <span className="hidden xl:inline text-[10px] font-bold text-slate-400">
+                                    <span className="hidden xl:inline text-[10px] font-mono text-[#6E7687]">
                                       · {student.dni}
                                     </span>
                                   )}
                                   <button
                                     onClick={(e) => { e.stopPropagation(); setSelectedStudentForReport(student); }}
-                                    className="p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all shrink-0"
+                                    className="p-1 rounded-lg text-[#6E7687] hover:text-[#3730A3] hover:bg-[#EEF2FF] transition-colors shrink-0 cursor-pointer"
                                     title="Imprimir Boletín / Informe PDF"
                                   >
                                     <Printer className="w-3.5 h-3.5" />
@@ -907,12 +897,12 @@ export default function LiveSession() {
                               {/* Bottom row: 4-state switcher + Observation button */}
                               <div className="flex items-center gap-2 pt-0.5">
                                 {/* Segmented 4-state buttons */}
-                                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200">
+                                <div className="inline-flex items-center p-0.5 rounded-lg bg-[#EFECE4] border border-[#D5D0BC]">
                                   {[
-                                    { key: "present", label: "P", full: "Presente", activeClass: "bg-emerald-600 text-white shadow-xs" },
-                                    { key: "late", label: "T", full: "Tarde", activeClass: "bg-amber-500 text-white shadow-xs" },
-                                    { key: "justified", label: "J", full: "Justificado", activeClass: "bg-purple-600 text-white shadow-xs" },
-                                    { key: "absent", label: "A", full: "Ausente", activeClass: "bg-rose-600 text-white shadow-xs" }
+                                    { key: "present", label: "P", full: "Presente", activeClass: "bg-[#059669] text-white" },
+                                    { key: "late", label: "T", full: "Tarde", activeClass: "bg-[#D97706] text-white" },
+                                    { key: "justified", label: "J", full: "Justificado", activeClass: "bg-[#3730A3] text-white" },
+                                    { key: "absent", label: "A", full: "Ausente", activeClass: "bg-[#DC2626] text-white" }
                                   ].map(s => {
                                     const currentStatus = getAttendanceStatus(student.cs_id);
                                     const isSelected = currentStatus === s.key;
@@ -922,8 +912,8 @@ export default function LiveSession() {
                                         type="button"
                                         onClick={() => setStudentAttendanceStatus(student.cs_id, s.key)}
                                         title={`Marcar como ${s.full}`}
-                                        className={`w-6 h-6 rounded-md text-[10px] font-black transition-all flex items-center justify-center ${
-                                          isSelected ? s.activeClass : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/60"
+                                        className={`w-6 h-6 rounded-md font-mono text-[10px] font-bold transition-colors flex items-center justify-center cursor-pointer ${
+                                          isSelected ? s.activeClass : "text-[#475063] hover:text-[#14171F] hover:bg-white/60"
                                         }`}
                                       >
                                         {s.label}
@@ -940,15 +930,15 @@ export default function LiveSession() {
                                     setObsModalText(studentObs || "");
                                   }}
                                   title={studentObs ? `Observación: "${studentObs}"` : "Agregar observación pedagógica"}
-                                  className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all border ${
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors border cursor-pointer ${
                                     studentObs
-                                      ? "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
-                                      : "bg-white text-slate-400 border-slate-200 hover:text-slate-700 hover:bg-slate-50"
+                                      ? "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] hover:bg-[#E0E7FF]"
+                                      : "bg-white text-[#6E7687] border-[#D5D0BC] hover:text-[#14171F] hover:bg-[#FBF9F5]"
                                   }`}
                                 >
-                                  <MessageSquareQuote className={`w-3 h-3 ${studentObs ? "text-indigo-600" : "text-slate-400"}`} />
+                                  <MessageSquareQuote className="w-3 h-3" />
                                   {studentObs ? (
-                                    <span className="max-w-[70px] truncate normal-case font-bold">{studentObs}</span>
+                                    <span className="max-w-[70px] truncate normal-case font-semibold">{studentObs}</span>
                                   ) : (
                                     <span>+ Nota</span>
                                   )}
@@ -966,22 +956,22 @@ export default function LiveSession() {
                             const flash = gradeFlash[key];
                             const numVal = parseFloat(displayVal);
 
-                            let inputColorClass = "bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 focus:bg-white focus:text-slate-900 focus:border-blue-600 focus:ring-4 focus:ring-blue-500/20";
+                            let inputColorClass = "bg-[#F6F5F0] text-[#14171F] border-[#D5D0BC] hover:border-[#9CA3AF] focus:bg-white focus:text-[#14171F] focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/20";
                             
                             if (isInherited) {
-                              inputColorClass = "bg-purple-50 text-purple-900 border-purple-300 font-black shadow-sm";
+                              inputColorClass = "bg-[#EEF2FF] text-[#3730A3] border-[#A5B4FC] font-bold";
                             } else if (val !== "") {
                               if (numVal >= 7) {
-                                inputColorClass = "bg-emerald-50 text-emerald-800 border-emerald-400 font-black shadow-sm";
+                                inputColorClass = "bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7] font-bold";
                               } else if (numVal >= 4) {
-                                inputColorClass = "bg-amber-50 text-amber-900 border-amber-400 font-black shadow-sm";
+                                inputColorClass = "bg-[#FFFBEB] text-[#92400E] border-[#FCD34D] font-bold";
                               } else {
-                                inputColorClass = "bg-rose-50 text-rose-900 border-rose-400 font-black shadow-sm";
+                                inputColorClass = "bg-[#FEF2F2] text-[#991B1B] border-[#FCA5A5] font-bold";
                               }
                             }
 
                             return (
-                              <td key={c.id} className={`px-4 py-3 text-center border-l border-slate-100 transition-colors ${flash === "success" ? "flash-success" : flash === "danger" ? "flash-danger" : ""}`}>
+                              <td key={c.id} className={`px-4 py-3 text-center border-l border-[#E2DEC9]/70 transition-colors ${flash === "success" ? "flash-success" : flash === "danger" ? "flash-danger" : ""}`}>
                                 <div className="relative inline-flex items-center justify-center">
                                   <input 
                                     ref={el => inputRefs.current[key] = el} 
@@ -994,30 +984,30 @@ export default function LiveSession() {
                                     onBlur={e => saveGrade(student.cs_id, c.id, e.target.value, c.max_score)}
                                     onKeyDown={e => handleKeyDown(e, sIdx, cIdx)}
                                     placeholder="—"
-                                    className={`w-20 h-11 text-center font-['Outfit'] font-black text-lg rounded-2xl border-2 transition-all outline-none ${inputColorClass}`}
+                                    className={`w-20 h-11 text-center font-mono font-bold tabular-nums text-lg rounded-xl border-2 transition-[border-color,background-color,box-shadow] duration-150 outline-none ${inputColorClass}`}
                                   />
                                   {isSaving && (
                                     <div className="absolute -right-3 top-1/2 -translate-y-1/2">
-                                      <div className="w-2.5 h-2.5 rounded-full animate-ping bg-blue-600" />
+                                      <div className="w-2.5 h-2.5 rounded-full animate-ping bg-[#3730A3]" />
                                     </div>
                                   )}
                                 </div>
                               </td>
                             );
                           })}
-                          <td className="hidden sm:table-cell px-4 py-3 border-l border-slate-100 text-center">
+                          <td className="hidden sm:table-cell px-4 py-3 border-l border-[#E2DEC9]/70 text-center">
                             {(() => {
                               const spark = sparklineData[student.cs_id]?.filter(d => d.pct !== null);
-                              if (!spark || spark.length < 2) return <span className="font-bold text-xs text-slate-300">—</span>;
+                              if (!spark || spark.length < 2) return <span className="font-mono text-xs text-[#D5D0BC]">—</span>;
                               const last = spark[spark.length - 1].pct;
                               const prev = spark[spark.length - 2].pct;
                               const isUp = last >= prev;
                               return (
                                 <div className="flex items-center justify-center">
-                                  <span className={`px-3 py-1 rounded-xl text-xs font-black flex items-center gap-1 border shadow-sm ${
+                                  <span className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold tabular-nums flex items-center gap-1 border ${
                                     isUp 
-                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200" 
-                                      : "bg-rose-50 text-rose-700 border-rose-200"
+                                      ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]" 
+                                      : "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]"
                                   }`}>
                                     {isUp ? "▲" : "▼"} {last}%
                                   </span>
@@ -1032,20 +1022,20 @@ export default function LiveSession() {
                 </table>
               </div>
             ) : (
-              <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 {filteredStudents.map(student => {
                   const studentObs = observations[student.cs_id] || attendance[student.cs_id]?.observation;
                   return (
-                    <div key={student.cs_id} className="p-6 rounded-3xl transition-all hover:shadow-xl bg-white border border-slate-200/80 shadow-md shadow-slate-900/5 space-y-4">
+                    <div key={student.cs_id} className="p-5 rounded-2xl transition-[border-color,box-shadow] duration-150 bg-white border border-[#E2DEC9] shadow-[0_2px_6px_rgba(20,23,31,0.04)] hover:border-[#D5D0BC] space-y-4">
                       {/* Card Header with 4-state switcher and Obs button */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-2xl flex items-center justify-center font-['Outfit'] font-black text-white text-base bg-gradient-to-br from-blue-600 to-indigo-600 shadow-md shadow-blue-500/20 shrink-0">
+                          <div className="w-11 h-11 rounded-xl flex items-center justify-center font-['Bricolage_Grotesque'] font-bold text-white text-base bg-[#14171F] shrink-0">
                             {student.name[0].toUpperCase()}
                           </div>
                           <div>
-                            <h3 className="font-['Outfit'] font-extrabold text-slate-900 text-base leading-tight">{student.name}</h3>
-                            <p className="font-['DM_Sans'] font-bold text-[10px] uppercase tracking-widest text-slate-400 mt-0.5">
+                            <h3 className="font-['Bricolage_Grotesque'] font-bold text-[#14171F] text-base leading-tight">{student.name}</h3>
+                            <p className="font-mono font-medium text-[11px] text-[#6E7687] mt-0.5">
                               {student.dni ? `DNI: ${student.dni}` : "Alumno"}
                             </p>
                           </div>
@@ -1053,7 +1043,7 @@ export default function LiveSession() {
 
                         <button
                           onClick={(e) => { e.stopPropagation(); setSelectedStudentForReport(student); }}
-                          className="p-1.5 rounded-xl text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all shrink-0"
+                          className="p-1.5 rounded-lg text-[#6E7687] hover:text-[#3730A3] hover:bg-[#EEF2FF] transition-colors shrink-0 cursor-pointer"
                           title="Imprimir Boletín"
                         >
                           <Printer className="w-4 h-4" />
@@ -1061,13 +1051,13 @@ export default function LiveSession() {
                       </div>
 
                       {/* Attendance 4-state switcher & Obs row */}
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                        <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200">
+                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#E2DEC9]">
+                        <div className="inline-flex items-center p-0.5 rounded-lg bg-[#EFECE4] border border-[#D5D0BC]">
                           {[
-                            { key: "present", label: "P", full: "Presente", activeClass: "bg-emerald-600 text-white shadow-xs" },
-                            { key: "late", label: "T", full: "Tarde", activeClass: "bg-amber-500 text-white shadow-xs" },
-                            { key: "justified", label: "J", full: "Justificado", activeClass: "bg-purple-600 text-white shadow-xs" },
-                            { key: "absent", label: "A", full: "Ausente", activeClass: "bg-rose-600 text-white shadow-xs" }
+                            { key: "present", label: "P", full: "Presente", activeClass: "bg-[#059669] text-white" },
+                            { key: "late", label: "T", full: "Tarde", activeClass: "bg-[#D97706] text-white" },
+                            { key: "justified", label: "J", full: "Justificado", activeClass: "bg-[#3730A3] text-white" },
+                            { key: "absent", label: "A", full: "Ausente", activeClass: "bg-[#DC2626] text-white" }
                           ].map(s => {
                             const currentStatus = getAttendanceStatus(student.cs_id);
                             const isSelected = currentStatus === s.key;
@@ -1077,8 +1067,8 @@ export default function LiveSession() {
                                 type="button"
                                 onClick={() => setStudentAttendanceStatus(student.cs_id, s.key)}
                                 title={`Marcar como ${s.full}`}
-                                className={`w-6 h-6 rounded-md text-[10px] font-black transition-all flex items-center justify-center ${
-                                  isSelected ? s.activeClass : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/60"
+                                className={`w-6 h-6 rounded-md font-mono text-[10px] font-bold transition-colors flex items-center justify-center cursor-pointer ${
+                                  isSelected ? s.activeClass : "text-[#475063] hover:text-[#14171F] hover:bg-white/60"
                                 }`}
                               >
                                 {s.label}
@@ -1093,21 +1083,21 @@ export default function LiveSession() {
                             setSelectedStudentForObs(student);
                             setObsModalText(studentObs || "");
                           }}
-                          className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 border transition-all ${
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 border transition-colors cursor-pointer ${
                             studentObs
-                              ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                              : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
+                              ? "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]"
+                              : "bg-[#F6F5F0] text-[#475063] border-[#D5D0BC] hover:bg-[#EFECE4]"
                           }`}
                         >
-                          <MessageSquareQuote className="w-3.5 h-3.5 text-indigo-600" />
+                          <MessageSquareQuote className="w-3.5 h-3.5" />
                           <span>{studentObs ? "Nota guardada" : "+ Nota"}</span>
                         </button>
                       </div>
 
                       {/* Observation snippet if exists */}
                       {studentObs && (
-                        <div className="p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-100 text-xs italic text-indigo-900 flex items-start gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
+                        <div className="p-2.5 rounded-xl bg-[#FBF9F5] border border-[#E2DEC9] text-xs italic text-[#475063] flex items-start gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-[#3730A3] shrink-0 mt-0.5" />
                           <p className="truncate">{studentObs}</p>
                         </div>
                       )}
@@ -1119,12 +1109,12 @@ export default function LiveSession() {
                           const inheritedVal = inheritedGrades[`${student.cs_id}_${c.name}`] ?? "";
                           const displayVal = val !== "" ? val : inheritedVal;
                           return (
-                            <div key={c.id} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                              <span className="font-['DM_Sans'] font-bold text-xs uppercase tracking-wider truncate flex-1 text-slate-700">{c.name}</span>
+                            <div key={c.id} className="flex items-center justify-between p-2.5 rounded-xl bg-[#F6F5F0] border border-[#E2DEC9]">
+                              <span className="font-semibold text-xs uppercase tracking-wider truncate flex-1 text-[#475063]">{c.name}</span>
                               <input type="number" min="0" max={c.max_score} step="0.5" value={displayVal} 
                                 onChange={e => handleGradeChange(student.cs_id, c.id, e.target.value)} 
                                 onBlur={e => saveGrade(student.cs_id, c.id, e.target.value, c.max_score)}
-                                className="w-16 h-10 text-center font-['Outfit'] font-black text-base bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20" />
+                                className="w-16 h-9 text-center font-mono font-bold tabular-nums text-base bg-white border border-[#D5D0BC] rounded-lg outline-none focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/20" />
                             </div>
                           );
                         })}
@@ -1139,47 +1129,47 @@ export default function LiveSession() {
 
       {/* Observation Modal */}
       {selectedStudentForObs && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-[32px] w-full max-w-lg p-6 sm:p-8 shadow-2xl animate-in zoom-in duration-300 border border-slate-200 space-y-5">
+        <div className="modal-backdrop">
+          <div className="modal max-w-lg space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
-                  <MessageSquareQuote className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-xl bg-[#EEF2FF] text-[#3730A3] flex items-center justify-center border border-[#C7D2FE]">
+                  <MessageSquareQuote className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-['Outfit'] font-black text-xl text-slate-900">Observación de Clase</h3>
-                  <p className="text-slate-500 text-xs font-medium">
+                  <h3 className="font-['Bricolage_Grotesque'] font-extrabold text-lg text-[#14171F]">Observación de Clase</h3>
+                  <p className="text-[#475063] text-xs font-medium">
                     {selectedStudentForObs.name} · {format(new Date(session.date + "T12:00:00"), "d 'de' MMMM", { locale: es })}
                   </p>
                 </div>
               </div>
               <button 
                 onClick={() => setSelectedStudentForObs(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all"
+                className="p-2 rounded-lg text-[#6E7687] hover:text-[#14171F] hover:bg-[#EFECE4] transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Quick tags chips */}
             <div className="space-y-1.5">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">Etiquetas rápidas sugeridas:</span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] block">Etiquetas rápidas sugeridas:</span>
               <div className="flex flex-wrap gap-1.5">
                 {[
-                  "💡 Gran participación en clase",
-                  "⭐ Trabajo destacado",
-                  "🤝 Excelente compañerismo",
-                  "📋 Tarea incompleta",
-                  "⚠️ Falta de entrega / materiales",
-                  "🩺 Retiro por motivos de salud",
-                  "🎯 Superó los objetivos planteados",
-                  "🔍 Requiere apoyo y refuerzo en el tema"
+                  "Gran participación en clase",
+                  "Trabajo destacado",
+                  "Excelente compañerismo",
+                  "Tarea incompleta",
+                  "Falta de entrega / materiales",
+                  "Retiro por motivos de salud",
+                  "Superó los objetivos planteados",
+                  "Requiere apoyo y refuerzo en el tema"
                 ].map((tag, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setObsModalText(prev => prev ? `${prev}. ${tag}` : tag)}
-                    className="text-[11px] font-bold bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 px-2.5 py-1 rounded-xl transition-all"
+                    className="text-[11px] font-semibold bg-[#F6F5F0] hover:bg-[#EEF2FF] text-[#475063] hover:text-[#3730A3] border border-[#D5D0BC] hover:border-[#C7D2FE] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                   >
                     {tag}
                   </button>
@@ -1190,27 +1180,27 @@ export default function LiveSession() {
             {/* Textarea & Smart Pedagogical Tools */}
             <div className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] block">
                   Comentario pedagógico del docente:
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleAutoPedagogicalFeedback}
-                    className="text-xs font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                    className="text-xs font-semibold text-[#3730A3] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#C7D2FE] px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                     title="Genera automáticamente una redacción pedagógica basada en los criterios y asistencia de este alumno"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+                    <Sparkles className="w-3.5 h-3.5" />
                     <span>Autocompletar Pedagógico</span>
                   </button>
                   {isSpeechSupported && (
                     <button
                       type="button"
                       onClick={handleToggleObsVoice}
-                      className={`text-xs font-bold px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition-all border shadow-2xs cursor-pointer ${
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors border cursor-pointer ${
                         isListeningObs
-                          ? "bg-rose-600 text-white border-rose-600 ring-2 ring-rose-400/30 animate-pulse"
-                          : "bg-slate-50 hover:bg-rose-50 hover:text-rose-600 text-slate-700 border-slate-200"
+                          ? "bg-[#DC2626] text-white border-[#DC2626]"
+                          : "bg-[#F6F5F0] hover:bg-[#FEF2F2] hover:text-[#DC2626] text-[#475063] border-[#D5D0BC]"
                       }`}
                       title="Dictar por voz con el micrófono"
                     >
@@ -1221,7 +1211,7 @@ export default function LiveSession() {
                         </>
                       ) : (
                         <>
-                          <Mic className="w-3.5 h-3.5 text-rose-500" />
+                          <Mic className="w-3.5 h-3.5 text-[#DC2626]" />
                           <span>Dictar por voz</span>
                         </>
                       )}
@@ -1231,8 +1221,8 @@ export default function LiveSession() {
               </div>
 
               {isListeningObs && (
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-200 text-rose-700 text-xs font-medium animate-pulse">
-                  <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping shrink-0" />
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs font-medium">
+                  <span className="w-2 h-2 rounded-full bg-[#DC2626] animate-ping shrink-0" />
                   <span>Escuchando... dictá tu comentario en voz alta.</span>
                 </div>
               )}
@@ -1242,12 +1232,12 @@ export default function LiveSession() {
                 value={obsModalText}
                 onChange={(e) => setObsModalText(e.target.value)}
                 placeholder="Escribí aquí observaciones cualitativas, dificultades, logros o notas para el informe del alumno..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm font-medium text-slate-900 outline-none focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-500/20 transition-all resize-none shadow-xs"
+                className="w-full bg-[#F6F5F0] border border-[#D5D0BC] rounded-xl p-3.5 text-sm font-medium text-[#14171F] outline-none focus:bg-white focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/20 transition-[border-color,background-color,box-shadow] duration-150 resize-none"
               />
             </div>
 
             {/* Action buttons */}
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between pt-3 border-t border-[#E2DEC9]">
               {observations[selectedStudentForObs.cs_id] ? (
                 <Button
                   variant="ghost"
@@ -1256,7 +1246,7 @@ export default function LiveSession() {
                     if (isListeningObs) toggleListeningObs();
                     deleteStudentObservation(selectedStudentForObs.cs_id);
                   }}
-                  className="text-rose-600 hover:bg-rose-50 rounded-xl h-10 px-3 text-xs font-bold gap-1.5"
+                  className="text-[#DC2626] hover:bg-[#FEF2F2] rounded-xl h-10 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Borrar nota
                 </Button>
@@ -1269,7 +1259,7 @@ export default function LiveSession() {
                     if (isListeningObs) toggleListeningObs();
                     setSelectedStudentForObs(null);
                   }}
-                  className="rounded-xl h-10 px-4 text-xs font-bold"
+                  className="rounded-xl h-10 px-4 text-xs font-semibold text-[#475063]"
                 >
                   Cancelar
                 </Button>
@@ -1278,7 +1268,7 @@ export default function LiveSession() {
                     if (isListeningObs) toggleListeningObs();
                     saveStudentObservation(selectedStudentForObs.cs_id, obsModalText);
                   }}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-10 px-5 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-lg shadow-indigo-600/20 cursor-pointer"
+                  className="bg-[#3730A3] hover:bg-[#2A2380] text-white rounded-xl h-10 px-5 text-xs font-semibold tracking-wide flex items-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-4 h-4" /> Guardar Observación
                 </Button>
@@ -1305,25 +1295,25 @@ export default function LiveSession() {
 
       {/* Modal para Agregar Criterio con Categoría */}
       {showCriteriaModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={() => setShowCriteriaModal(false)}>
-          <div className="bg-white border border-slate-200/90 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-6 animate-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+        <div className="modal-backdrop" onClick={() => setShowCriteriaModal(false)}>
+          <div className="modal max-w-md space-y-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-xl font-['Outfit'] font-black text-slate-900 tracking-tight">Nueva Calificación / Criterio</h3>
-                <p className="text-xs font-medium text-slate-600 mt-1">Elegí el tipo de evaluación y definí su nombre y puntaje.</p>
+                <h3 className="text-lg font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">Nueva Calificación / Criterio</h3>
+                <p className="text-xs font-medium text-[#475063] mt-1">Elegí el tipo de evaluación y definí su nombre y puntaje.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCriteriaModal(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#6E7687] hover:text-[#14171F] hover:bg-[#EFECE4] transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-2">
+                <label className="text-[11px] font-bold text-[#475063] uppercase tracking-wider block mb-2">
                   Tipo de Evaluación
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -1336,26 +1326,22 @@ export default function LiveSession() {
                       key={t.id}
                       type="button"
                       onClick={() => setCriteriaForm(prev => ({ ...prev, type: t.id }))}
-                      className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center gap-1 cursor-pointer ${
+                      className={`p-3 rounded-xl border text-center transition-[background-color,border-color] duration-150 flex flex-col items-center gap-1 cursor-pointer ${
                         criteriaForm.type === t.id
-                          ? t.id === "exam"
-                            ? "bg-purple-50 border-purple-400 text-purple-900 ring-2 ring-purple-500/20 font-bold"
-                            : t.id === "assignment"
-                            ? "bg-blue-50 border-blue-400 text-blue-900 ring-2 ring-blue-500/20 font-bold"
-                            : "bg-slate-100 border-slate-400 text-slate-900 ring-2 ring-slate-500/20 font-bold"
-                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                          ? "bg-[#EEF2FF] border-[#3730A3] text-[#1E1B4B] font-bold"
+                          : "bg-white border-[#D5D0BC] text-[#475063] hover:bg-[#FBF9F5]"
                       }`}
                     >
-                      <span className="text-xl">{t.icon}</span>
-                      <span className="text-xs font-black">{t.label}</span>
-                      <span className="text-[10px] text-slate-500 font-medium leading-none">{t.desc}</span>
+                      <span className="text-lg">{t.icon}</span>
+                      <span className="text-xs font-bold">{t.label}</span>
+                      <span className="text-[10px] text-[#6E7687] font-medium leading-none">{t.desc}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1.5">
+                <label className="text-[11px] font-bold text-[#475063] uppercase tracking-wider block mb-1.5">
                   Nombre de la Evaluación
                 </label>
                 <input
@@ -1371,12 +1357,12 @@ export default function LiveSession() {
                   value={criteriaForm.name}
                   onChange={(e) => setCriteriaForm(prev => ({ ...prev, name: e.target.value }))}
                   onKeyDown={(e) => e.key === "Enter" && saveNewCriteria()}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-sm font-medium text-slate-900 outline-none focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-500/10 transition-all"
+                  className="input"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1.5">
+                <label className="text-[11px] font-bold text-[#475063] uppercase tracking-wider block mb-1.5">
                   Puntaje Máximo
                 </label>
                 <input
@@ -1385,7 +1371,7 @@ export default function LiveSession() {
                   max="100"
                   value={criteriaForm.maxScore}
                   onChange={(e) => setCriteriaForm(prev => ({ ...prev, maxScore: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-sm font-medium text-slate-900 outline-none focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-500/10 transition-all"
+                  className="input font-mono tabular-nums"
                 />
               </div>
 
@@ -1394,7 +1380,7 @@ export default function LiveSession() {
                   type="button"
                   variant="ghost"
                   onClick={() => setShowCriteriaModal(false)}
-                  className="flex-1 h-11 rounded-2xl font-bold text-xs text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  className="flex-1 h-10 rounded-xl font-semibold text-xs text-[#475063] hover:bg-[#EFECE4] cursor-pointer"
                 >
                   Cancelar
                 </Button>
@@ -1402,7 +1388,7 @@ export default function LiveSession() {
                   type="button"
                   onClick={saveNewCriteria}
                   disabled={!criteriaForm.name.trim()}
-                  className="flex-1 h-11 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-indigo-600/20 active:scale-95 transition-all cursor-pointer"
+                  className="flex-1 h-10 rounded-xl bg-[#3730A3] hover:bg-[#2A2380] text-white font-semibold text-xs tracking-wide active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
                 >
                   Crear Criterio
                 </Button>

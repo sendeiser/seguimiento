@@ -4,7 +4,7 @@ import { useAuth } from "../providers/AuthProvider";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { useToast } from "../providers/ToastProvider";
-import { User, ShieldCheck, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { User, ShieldCheck, ArrowRight, Loader2, GraduationCap } from "lucide-react";
 
 export default function SetupProfile() {
   const { user, setProfile } = useAuth();
@@ -19,10 +19,10 @@ export default function SetupProfile() {
 
     const { data: profile, error } = await supabase
       .from("profiles")
-      .upsert({ 
-        id: user.id, 
-        full_name: fullName, 
-        role: user.user_metadata?.role || "teacher" 
+      .upsert({
+        id: user.id,
+        full_name: fullName.trim(),
+        role: user.user_metadata?.role || "teacher"
       })
       .select()
       .single();
@@ -33,54 +33,62 @@ export default function SetupProfile() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center p-4">
-      <div className="w-full max-w-md animate-in fade-in zoom-in-95 duration-700">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center bg-blue-50 w-16 h-16 rounded-[28px] mb-6 shadow-inner ring-4 ring-white">
-            <Sparkles className="w-8 h-8 text-blue-600" />
+    <div className="min-h-[82vh] flex items-center justify-center p-4">
+      <div className="w-full max-w-md animate-in fade-in duration-300 space-y-5">
+        <div className="text-center space-y-2">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-[#3730A3] text-white border border-[#2E278F] shadow-2xs">
+            <GraduationCap className="w-6 h-6" />
           </div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight leading-none">Casi listo...</h1>
-          <p className="text-slate-500 font-medium mt-3">Solo falta completar algunos datos básicos.</p>
+          <h1 className="text-2xl sm:text-3xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">
+            Configurar Credencial Docente
+          </h1>
+          <p className="text-[#475063] font-medium text-sm">
+            Confirmá tu nombre para firmar actas, sesiones y boletines escolares.
+          </p>
         </div>
 
-        <Card className="rounded-[40px] border-none shadow-2xl shadow-slate-200/50 bg-white overflow-hidden group">
-          <div className="h-1.5 bg-gradient-to-r from-blue-500 to-indigo-600 opacity-60 group-hover:opacity-100 transition-opacity" />
-          <CardHeader className="pt-10 pb-6 px-10 text-center">
-            <CardTitle className="text-2xl font-black text-slate-900">Perfil del Docente</CardTitle>
-            <CardDescription className="font-bold text-slate-400 text-sm">¿Cómo te van a ver tus alumnos?</CardDescription>
+        <Card className="rounded-2xl border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] bg-white overflow-hidden">
+          <CardHeader className="pt-6 pb-4 px-6 border-b border-[#EFECE4]">
+            <CardTitle className="text-lg font-['Bricolage_Grotesque'] font-bold text-[#14171F]">
+              Firma Pública del Profesor
+            </CardTitle>
+            <CardDescription className="text-xs text-[#475063]">
+              Este nombre será visible para tus estudiantes y familias.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="px-10 pb-12">
-            <form onSubmit={handleUpdate} className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Nombre Completo</label>
-                <div className="relative group/input">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300 group-focus-within/input:text-blue-500 transition-colors" />
+
+          <CardContent className="px-6 py-6">
+            <form onSubmit={handleUpdate} className="space-y-5">
+              <div>
+                <label className="label">Nombre y Apellido</label>
+                <div className="input-wrapper">
+                  <User className="input-icon" />
                   <input
                     type="text"
                     required
-                    placeholder="Ej: Prof. Ricardo Perez"
+                    autoFocus
+                    placeholder="Ej: Prof. Ricardo Pérez"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full bg-slate-50 border-2 border-slate-50 focus:border-blue-500 focus:bg-white rounded-2xl pl-12 pr-5 py-4 text-base font-bold outline-none transition-all placeholder:text-slate-300 shadow-sm shadow-inner"
+                    className="input input-with-icon"
                   />
                 </div>
-                <p className="text-[10px] text-slate-400 font-medium mt-2 px-1">Este nombre aparecerá en la parte superior de todas tus planillas compartidas.</p>
               </div>
 
-              <div className="bg-blue-50/50 p-4 rounded-3xl border border-blue-100/50 flex items-start gap-3">
-                <ShieldCheck className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
-                <p className="text-xs text-blue-800 font-bold leading-relaxed">
-                  Tu rol ha sido configurado como <span className="underline decoration-blue-300 decoration-2">Docente</span> de forma automática.
+              <div className="bg-[#EEF2FF] p-3.5 rounded-xl border border-[#C7D2FE] flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-[#3730A3] shrink-0 mt-0.5" />
+                <p className="text-xs text-[#312E81] font-medium leading-relaxed">
+                  Tu perfil se vinculará con rol <strong className="font-bold">Docente</strong> en las planillas compartidas.
                 </p>
               </div>
 
-              <Button 
-                type="submit" 
-                disabled={loading}
-                className="w-full h-14 rounded-2xl shadow-xl shadow-blue-600/20 font-black text-lg gap-3"
+              <Button
+                type="submit"
+                disabled={loading || !fullName.trim()}
+                className="w-full h-11 rounded-xl bg-[#3730A3] hover:bg-[#312E81] text-white font-bold text-sm gap-2"
               >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Completar Registro"}
-                {!loading && <ArrowRight className="w-5 h-5" />}
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Guardar y Continuar"}
+                {!loading && <ArrowRight className="w-4 h-4" />}
               </Button>
             </form>
           </CardContent>

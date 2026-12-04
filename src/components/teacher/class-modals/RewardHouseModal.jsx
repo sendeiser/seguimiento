@@ -13,18 +13,18 @@ export default function RewardHouseModal({
   if (!showRewardModal && !showHouseModal) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-      <div className="bg-white rounded-[32px] sm:rounded-[40px] w-full max-w-md p-6 sm:p-8 shadow-2xl animate-in zoom-in duration-300 max-h-[90vh] overflow-y-auto">
-        <h3 className="text-2xl font-black text-slate-900 mb-6">
+    <div className="modal-backdrop">
+      <div className="modal max-w-md max-h-[90vh] overflow-y-auto space-y-5">
+        <h3 className="text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">
           {editingItem ? "Editar" : "Crear"} {showRewardModal ? "Premio" : "Casa"}
         </h3>
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div>
-            <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
               Nombre
             </label>
             <input
-              className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none transition-all"
+              className="input"
               value={modalForm.name}
               onChange={(e) => setModalForm({ ...modalForm, name: e.target.value })}
             />
@@ -33,33 +33,33 @@ export default function RewardHouseModal({
           {showRewardModal && (
             <>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
                   Costo en Coins
                 </label>
                 <input
                   type="number"
-                  className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none"
+                  className="input font-mono tabular-nums"
                   value={modalForm.cost_coins}
                   onChange={(e) => setModalForm({ ...modalForm, cost_coins: e.target.value })}
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
                   Descripción
                 </label>
                 <textarea
-                  className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none"
+                  className="input min-h-[84px]"
                   rows={3}
                   value={modalForm.description}
                   onChange={(e) => setModalForm({ ...modalForm, description: e.target.value })}
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
                   Categoría
                 </label>
                 <select
-                  className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none"
+                  className="input"
                   value={modalForm.category}
                   onChange={(e) => setModalForm({ ...modalForm, category: e.target.value })}
                 >
@@ -68,22 +68,22 @@ export default function RewardHouseModal({
                 </select>
               </div>
               {modalForm.category === "game_pass" && (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-100">
-                    <p className="text-[10px] font-black text-emerald-700 uppercase tracking-widest">
+                <div className="space-y-3 animate-in fade-in duration-200">
+                  <div className="p-3 bg-[#ECFDF5] rounded-xl border border-[#A7F3D0]">
+                    <p className="text-[10px] font-bold text-[#065F46] uppercase tracking-widest">
                       🎮 Pase de Juego Temporal
                     </p>
-                    <p className="text-xs text-emerald-600 font-medium mt-0.5">
+                    <p className="text-xs text-[#047857] font-medium mt-0.5">
                       El alumno podrá jugar durante el tiempo indicado
                     </p>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
                         Juego a Desbloquear
                       </label>
                       <select
-                        className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none"
+                        className="input"
                         value={modalForm.game_name || "Sudoku"}
                         onChange={(e) => setModalForm({ ...modalForm, game_name: e.target.value })}
                       >
@@ -94,14 +94,14 @@ export default function RewardHouseModal({
                       </select>
                     </div>
                     <div>
-                      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
-                        Duración (minutos)
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
+                        Duración (min)
                       </label>
                       <input
                         type="number"
                         min="5"
                         max="120"
-                        className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold focus:border-blue-500 outline-none"
+                        className="input font-mono tabular-nums"
                         value={modalForm.duration_minutes || 60}
                         onChange={(e) => setModalForm({ ...modalForm, duration_minutes: e.target.value })}
                       />
@@ -112,25 +112,25 @@ export default function RewardHouseModal({
             </>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
                 Icono (Emoji)
               </label>
               <input
-                className="w-full bg-slate-50 border-2 border-transparent rounded-2xl px-5 py-4 font-bold text-center text-2xl"
+                className="input text-center text-2xl h-14"
                 value={modalForm.icon}
                 onChange={(e) => setModalForm({ ...modalForm, icon: e.target.value })}
               />
             </div>
             {showHouseModal && (
               <div>
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] mb-1.5 block">
                   Color
                 </label>
                 <input
                   type="color"
-                  className="w-full h-[60px] bg-slate-50 border-2 border-transparent rounded-2xl p-2"
+                  className="w-full h-14 bg-[#F6F5F0] border border-[#D5D0BC] rounded-xl p-1.5 cursor-pointer"
                   value={modalForm.color}
                   onChange={(e) => setModalForm({ ...modalForm, color: e.target.value })}
                 />
@@ -138,17 +138,17 @@ export default function RewardHouseModal({
             )}
           </div>
 
-          <div className="flex gap-3 pt-6">
+          <div className="flex gap-2.5 pt-3 border-t border-[#E2DEC9]">
             <Button
               onClick={showRewardModal ? handleSaveReward : handleSaveHouse}
-              className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]"
+              className="flex-1 h-11 rounded-xl bg-[#3730A3] hover:bg-[#2A2380] text-white font-semibold tracking-wide text-xs cursor-pointer"
             >
               Guardar Cambios
             </Button>
             <Button
               variant="ghost"
               onClick={onClose}
-              className="flex-1 h-14 rounded-2xl font-black text-slate-400"
+              className="flex-1 h-11 rounded-xl font-semibold text-[#475063] hover:bg-[#EFECE4] cursor-pointer text-xs"
             >
               Cancelar
             </Button>

@@ -19,6 +19,11 @@ import {
 import TutorLinkShareModal from "../../components/teacher/TutorLinkShareModal";
 import TempEnrollmentModal from "../../components/teacher/class-modals/TempEnrollmentModal";
 import { parseTempEnrollCode } from "../../lib/tempEnrollment";
+import {
+  fetchClassBazarSettings,
+  saveClassBazarSettings,
+  resolveClassBazarCatalog,
+} from "../../lib/classStoreSettings";
 import ClassSessionsTab from "../../components/teacher/class-tabs/ClassSessionsTab";
 import ClassStudentsTab from "../../components/teacher/class-tabs/ClassStudentsTab";
 import ClassAttendanceTab from "../../components/teacher/class-tabs/ClassAttendanceTab";
@@ -87,11 +92,14 @@ export default function ClassView() {
     cuatrimestre: 1,
   });
 
-  // Skin Themes / Prices State
+  // Skin Themes / Per-Class Bazar State
   const [skinRewards, setSkinRewards] = useState([]);
   const [skinPriceDrafts, setSkinPriceDrafts] = useState({});
   const [savingSkinId, setSavingSkinId] = useState(null);
   const [savingAllSkins, setSavingAllSkins] = useState(false);
+  const [bazarSettings, setBazarSettings] = useState(null);
+  const [bazarEnabled, setBazarEnabled] = useState(true);
+  const [togglingBazar, setTogglingBazar] = useState(false);
 
   useEffect(() => {
     fetchAll();
@@ -100,7 +108,7 @@ export default function ClassView() {
   const fetchAll = async () => {
     setLoading(true);
     try {
-      // 1. Fetch core class data, attendance, and cosmetic skins in parallel
+      // 1. Fetch core class data, attendance, and per-class bazar configuration in parallel
       const [
         { data: cls },
         { data: sData },
@@ -109,6 +117,7 @@ export default function ClassView() {
         { data: hData },
         { data: attData },
         { data: skinData },
+        classBazarConfig,
       ] = await Promise.all([
         supabase.from("classes").select("*").eq("id", id).single(),
         supabase.from("sessions").select("*").eq("class_id", id).order("date", { ascending: false }),
@@ -119,7 +128,13 @@ export default function ClassView() {
         supabase.from("rewards").select("*").eq("class_id", id).order("created_at", { ascending: false }),
         supabase.from("class_houses").select("*").eq("class_id", id).order("created_at", { ascending: false }),
         supabase.from("attendance").select("*, sessions!inner(class_id)").eq("sessions.class_id", id),
-        supabase.from("rewards").select("*").eq("category", "cosmetic").order("cost_coins", { ascending: true }),
+        supabase
+          .from("rewards")
+          .select("*")
+          .eq("category", "cosmetic")
+          .or(`class_id.is.null,class_id.eq.${id}`)
+          .order("cost_coins", { ascending: true }),
+        fetchClassBazarSettings(supabase, id),
       ]);
 
       // Ensure all attendance records are captured (with fallback if needed)
@@ -133,21 +148,32 @@ export default function ClassView() {
 
       setClassData(cls);
       setSessions(sData || []);
-      setStudents(
-        (stData || []).sort((a, b) => {
-          const nameA = getStudentName(a);
-          const nameB = getStudentName(b);
-          return nameA.localeCompare(nameB);
-        })
-      );
-      setRewards(rwData || []);
+      const sortedStudentsList = (stData || []).sort((a, b) => {
+        const nameA = getStudentName(a);
+        const nameB = getStudentName(b);
+        return nameA.localeCompare(nameB);
+      });
+      setStudents(sortedStudentsList);
       setHouses(hData || []);
 
-      // Skins and drafts setup
-      const validSkins = skinData || [];
-      setSkinRewards(validSkins);
+      // Merge and resolve per-class Bazar catalog (items + skins isolated to this class)
+      const uniqueRewardsMap = new Map();
+      [...(rwData || []), ...(skinData || [])].forEach((r) => {
+        if (r?.id) uniqueRewardsMap.set(r.id, r);
+      });
+      const resolvedCatalog = resolveClassBazarCatalog(
+        Array.from(uniqueRewardsMap.values()),
+        id,
+        classBazarConfig
+      );
+
+      setBazarSettings(classBazarConfig);
+      setBazarEnabled(resolvedCatalog.storeEnabled);
+      setRewards(resolvedCatalog.classItems);
+      setSkinRewards(resolvedCatalog.allSkins);
+
       const drafts = {};
-      validSkins.forEach((s) => {
+      resolvedCatalog.allSkins.forEach((s) => {
         drafts[s.id] = s.cost_coins;
       });
       setSkinPriceDrafts(drafts);
@@ -157,15 +183,29 @@ export default function ClassView() {
 
       // 2. Fetch class purchases and arena progress in background, strictly scoped to this class
       const classRewardIds = (rwData || []).map((r) => r.id);
-      const classStudentIds = (stData || []).map((s) => s.id);
+      const classStudentIds = sortedStudentsList.map((s) => s.id);
+      const studentNameByCsId = Object.fromEntries(
+        sortedStudentsList.map((s) => [s.id, getStudentName(s)])
+      );
 
       if (classRewardIds.length > 0) {
         supabase
           .from("student_purchases")
-          .select("*, rewards(name, icon), profiles(full_name)")
+          .select("*, rewards(name, icon, class_id), profiles(full_name)")
           .in("reward_id", classRewardIds)
           .order("created_at", { ascending: false })
-          .then(({ data: pData }) => setPurchases(pData || []));
+          .then(({ data: pData }) => {
+            const scoped = (pData || [])
+              .filter((p) => !p.class_student_id || classStudentIds.includes(p.class_student_id))
+              .map((p) => ({
+                ...p,
+                student_name:
+                  studentNameByCsId[p.class_student_id] ||
+                  p.profiles?.full_name ||
+                  "Estudiante",
+              }));
+            setPurchases(scoped);
+          });
       } else {
         setPurchases([]);
       }
@@ -553,7 +593,7 @@ export default function ClassView() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // --- SKIN PRICE MANAGEMENT ---
+  // --- PER-CLASS BAZAR & SKIN PRICE MANAGEMENT ---
   const handleUpdateSkinPrice = async (skinId) => {
     const newPrice = parseInt(skinPriceDrafts[skinId], 10);
     if (isNaN(newPrice) || newPrice < 0) {
@@ -561,13 +601,16 @@ export default function ClassView() {
       return;
     }
     setSavingSkinId(skinId);
-    const { error } = await supabase.from("rewards").update({ cost_coins: newPrice }).eq("id", skinId);
+    const { payload, error } = await saveClassBazarSettings(supabase, id, bazarSettings, {
+      priceUpdates: { [skinId]: newPrice },
+    });
     setSavingSkinId(null);
     if (error) {
       toast("Error al actualizar el precio: " + error.message, "error");
     } else {
-      toast("✅ Precio actualizado correctamente", "success");
+      setBazarSettings(payload);
       setSkinRewards((prev) => prev.map((s) => (s.id === skinId ? { ...s, cost_coins: newPrice } : s)));
+      toast("✅ Precio guardado únicamente para esta clase", "success");
     }
   };
 
@@ -581,25 +624,77 @@ export default function ClassView() {
     }
     setSavingAllSkins(true);
     try {
-      await Promise.all(
-        modified.map((s) =>
-          supabase.from("rewards").update({ cost_coins: parseInt(skinPriceDrafts[s.id], 10) }).eq("id", s.id)
-        )
-      );
+      const priceUpdates = {};
+      modified.forEach((s) => {
+        priceUpdates[s.id] = parseInt(skinPriceDrafts[s.id], 10);
+      });
+      const { payload, error } = await saveClassBazarSettings(supabase, id, bazarSettings, {
+        priceUpdates,
+      });
+      if (error) throw error;
+
+      setBazarSettings(payload);
       setSkinRewards((prev) =>
         prev.map((s) => ({ ...s, cost_coins: parseInt(skinPriceDrafts[s.id] ?? s.cost_coins, 10) }))
       );
-      toast(`✅ ${modified.length} precio(s) actualizado(s)`, "success");
+      toast(`✅ ${modified.length} precio(s) actualizado(s) en esta clase`, "success");
     } catch (err) {
       toast("Error al guardar precios: " + err.message, "error");
     }
     setSavingAllSkins(false);
   };
 
+  const handleToggleSkinEnabled = async (skinId) => {
+    const targetSkin = skinRewards.find((s) => s.id === skinId);
+    if (!targetSkin) return;
+    const nextEnabled = targetSkin.enabled_in_class === false;
+    setSavingSkinId(skinId);
+    const { payload, error } = await saveClassBazarSettings(supabase, id, bazarSettings, {
+      disabledUpdates: { [skinId]: !nextEnabled },
+    });
+    setSavingSkinId(null);
+    if (error) {
+      toast("Error al cambiar visibilidad de la skin: " + error.message, "error");
+    } else {
+      setBazarSettings(payload);
+      setSkinRewards((prev) =>
+        prev.map((s) => (s.id === skinId ? { ...s, enabled_in_class: nextEnabled } : s))
+      );
+      toast(
+        nextEnabled
+          ? `✅ "${targetSkin.name}" disponible en el bazar de esta clase`
+          : `🙈 "${targetSkin.name}" oculta en el bazar de esta clase`,
+        "success"
+      );
+    }
+  };
+
+  const handleToggleBazarEnabled = async () => {
+    if (togglingBazar) return;
+    const nextEnabled = !bazarEnabled;
+    setTogglingBazar(true);
+    const { payload, error } = await saveClassBazarSettings(supabase, id, bazarSettings, {
+      storeEnabled: nextEnabled,
+    });
+    setTogglingBazar(false);
+    if (error) {
+      toast("Error al cambiar estado del bazar: " + error.message, "error");
+    } else {
+      setBazarSettings(payload);
+      setBazarEnabled(nextEnabled);
+      toast(
+        nextEnabled
+          ? "✅ Bazar de skins y poderes activado en esta clase"
+          : "🔒 Bazar de skins y poderes pausado en esta clase",
+        "success"
+      );
+    }
+  };
+
   if (loading)
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#3730A3] border-t-transparent" />
       </div>
     );
 
@@ -607,24 +702,25 @@ export default function ClassView() {
 
   return (
     <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-300 pb-16">
-      {/* Compact Apple-style Class Header */}
+      {/* Compact Editorial Class Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-3">
           <Link to="/home">
             <button
               type="button"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 backdrop-blur-xl border border-slate-200/80 hover:bg-slate-100 text-slate-700 flex items-center justify-center shadow-2xs transition-all active:scale-95 cursor-pointer shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white border border-[#E2DEC9] hover:bg-[#FBF9F5] hover:border-[#D5D0BC] text-[#14171F] flex items-center justify-center shadow-[0_1px_2px_rgba(20,23,31,0.04)] transition-[background-color,border-color,transform] duration-150 active:scale-95 cursor-pointer shrink-0"
+              aria-label="Volver al panel docente"
             >
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </Link>
           <div>
-            <h1 className="text-xl sm:text-2xl font-['Outfit'] font-black text-slate-900 tracking-[-0.025em] leading-tight">
+            <h1 className="text-xl sm:text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-[-0.025em] leading-tight">
               {classData?.name}
             </h1>
-            <p className="text-slate-500 font-medium text-xs flex items-center gap-1.5 mt-0.5">
-              <Shield className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Gestión integral de aula, asistencia y calificaciones</span>
+            <p className="text-[#475063] font-medium text-xs flex items-center gap-1.5 mt-0.5">
+              <Shield className="w-3.5 h-3.5 text-[#3730A3]" />
+              <span>Consola de aula, asistencia y evaluaciones</span>
             </p>
           </div>
         </div>
@@ -633,69 +729,69 @@ export default function ClassView() {
         <div className="flex items-center gap-2">
           <Button
             onClick={() => setShowTempEnrollModal(true)}
-            className={`rounded-xl h-9 sm:h-10 px-3 sm:px-4 font-bold text-xs flex items-center gap-2 border transition-all shadow-2xs active:scale-95 cursor-pointer shrink-0 ${
+            className={`rounded-xl h-9 sm:h-10 px-3 sm:px-4 font-semibold text-xs flex items-center gap-2 border transition-[background-color,border-color,color,transform] duration-150 shadow-[0_1px_2px_rgba(20,23,31,0.04)] active:scale-95 cursor-pointer shrink-0 ${
               tempEnrollInfo.isActive
-                ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100"
-                : "bg-white/95 text-slate-900 hover:bg-white border-slate-200/80"
+                ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0] hover:bg-[#D1FAE5]"
+                : "bg-white text-[#14171F] hover:bg-[#FBF9F5] border-[#E2DEC9]"
             }`}
           >
-            <Clock className={`w-3.5 h-3.5 ${tempEnrollInfo.isActive ? "text-emerald-600 animate-pulse" : "text-indigo-600"}`} />
+            <Clock className={`w-3.5 h-3.5 ${tempEnrollInfo.isActive ? "text-[#059669]" : "text-[#3730A3]"}`} />
             <span className="hidden xs:inline">Link de Inscripción</span>
             <span className="xs:hidden">Inscripción</span>
             <span
               className={`w-2 h-2 rounded-full ${
                 tempEnrollInfo.isActive
-                  ? "bg-emerald-500 ring-2 ring-emerald-100 animate-pulse"
-                  : "bg-slate-300"
+                  ? "bg-[#059669] ring-2 ring-[#A7F3D0]"
+                  : "bg-[#D5D0BC]"
               }`}
             />
           </Button>
 
           <Button
             onClick={() => setShowTutorShareModal(true)}
-            className={`rounded-xl h-9 sm:h-10 px-3 sm:px-4 font-bold text-xs flex items-center gap-2 border transition-all shadow-2xs active:scale-95 cursor-pointer shrink-0 ${
+            className={`rounded-xl h-9 sm:h-10 px-3 sm:px-4 font-semibold text-xs flex items-center gap-2 border transition-[background-color,border-color,color,transform] duration-150 shadow-[0_1px_2px_rgba(20,23,31,0.04)] active:scale-95 cursor-pointer shrink-0 ${
               classData?.tutor_portal_enabled !== false
-                ? "bg-white/95 text-slate-900 hover:bg-white border-slate-200/80"
-                : "bg-slate-100 text-slate-400 border-slate-200"
+                ? "bg-white text-[#14171F] hover:bg-[#FBF9F5] border-[#E2DEC9]"
+                : "bg-[#EFECE4] text-[#6E7687] border-[#D5D0BC]"
             }`}
           >
-            <Share2 className="w-3.5 h-3.5 text-indigo-600" />
+            <Share2 className="w-3.5 h-3.5 text-[#3730A3]" />
             <span className="hidden xs:inline">Boletín Familias</span>
             <span className="xs:hidden">Boletín</span>
             <span
               className={`w-2 h-2 rounded-full ${
                 classData?.tutor_portal_enabled !== false
-                  ? "bg-emerald-500 ring-2 ring-emerald-100"
-                  : "bg-rose-500 ring-2 ring-rose-100"
+                  ? "bg-[#059669] ring-2 ring-[#A7F3D0]"
+                  : "bg-[#DC2626] ring-2 ring-[#FECACA]"
               }`}
             />
           </Button>
         </div>
       </div>
 
-      {/* Apple-style Unified Tab Control Bar */}
-      <div className="bg-white/95 backdrop-blur-md p-1 sm:p-1.5 rounded-xl border border-slate-200/80 shadow-2xs overflow-x-auto no-scrollbar">
+      {/* Tactile Segmented Tab Control Bar */}
+      <div className="bg-[#EFECE4] p-1 sm:p-1.5 rounded-xl border border-[#E2DEC9] overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-1 min-w-max">
           {[
-            { id: "sessions", label: "Sesiones", icon: <CalendarPlus className="w-3.5 h-3.5 text-indigo-500" /> },
-            { id: "students", label: "Alumnos", icon: <Users className="w-3.5 h-3.5 text-blue-500" /> },
-            { id: "attendance", label: "Asistencia", icon: <UserCheck className="w-3.5 h-3.5 text-emerald-500" /> },
-            { id: "closing", label: "Cierre de Notas", icon: <GraduationCap className="w-3.5 h-3.5 text-violet-500" /> },
-            { id: "gamification", label: "Gamificación", icon: <Trophy className="w-3.5 h-3.5 text-amber-500" /> },
-            { id: "arena", label: "Arena", icon: <Gamepad2 className="w-3.5 h-3.5 text-rose-500" /> },
-            { id: "tutor", label: "Boletín DNI", icon: <Share2 className="w-3.5 h-3.5 text-sky-500" /> },
+            { id: "sessions", label: "Sesiones", icon: <CalendarPlus className="w-3.5 h-3.5" /> },
+            { id: "students", label: "Alumnos", icon: <Users className="w-3.5 h-3.5" /> },
+            { id: "attendance", label: "Asistencia", icon: <UserCheck className="w-3.5 h-3.5" /> },
+            { id: "closing", label: "Cierre de Notas", icon: <GraduationCap className="w-3.5 h-3.5" /> },
+            { id: "gamification", label: "Gamificación", icon: <Trophy className="w-3.5 h-3.5" /> },
+            { id: "arena", label: "Arena", icon: <Gamepad2 className="w-3.5 h-3.5" /> },
+            { id: "tutor", label: "Boletín DNI", icon: <Share2 className="w-3.5 h-3.5" /> },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold text-xs transition-[background-color,color,box-shadow] duration-150 cursor-pointer ${
                 activeTab === tab.id
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                  ? "bg-[#14171F] text-white shadow-[0_1px_2px_rgba(20,23,31,0.16)]"
+                  : "text-[#475063] hover:text-[#14171F] hover:bg-white/70"
               }`}
             >
-              {tab.icon}
+              <span className={activeTab === tab.id ? "text-[#C7D2FE]" : "text-[#3730A3]"}>{tab.icon}</span>
               <span>{tab.label}</span>
             </button>
           ))}
@@ -761,11 +857,13 @@ export default function ClassView() {
         <Suspense
           fallback={
             <div className="flex items-center justify-center p-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500" />
+              <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#3730A3] border-t-transparent" />
             </div>
           }
         >
           <ClassGamificationTab
+            classId={id}
+            className={classData?.name}
             rewards={rewards}
             houses={houses}
             purchases={purchases}
@@ -774,6 +872,10 @@ export default function ClassView() {
             setSkinPriceDrafts={setSkinPriceDrafts}
             savingSkinId={savingSkinId}
             savingAllSkins={savingAllSkins}
+            bazarEnabled={bazarEnabled}
+            togglingBazar={togglingBazar}
+            onToggleBazarEnabled={handleToggleBazarEnabled}
+            onToggleSkinEnabled={handleToggleSkinEnabled}
             onOpenCreateReward={() => {
               setEditingItem(null);
               setModalForm({
@@ -819,7 +921,7 @@ export default function ClassView() {
         <Suspense
           fallback={
             <div className="flex items-center justify-center p-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500" />
+              <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#3730A3] border-t-transparent" />
             </div>
           }
         >

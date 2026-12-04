@@ -180,7 +180,7 @@ export default function MemoryGame({ studentId, onExit, onWin, isDuel = false, i
                 ${isFlipped || isSolved ? '[transform:rotateY(180deg)]' : ''}
               `}
             >
-              <div className={`absolute inset-0 backface-hidden rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 border-4 border-white shadow-lg flex items-center justify-center`}>
+              <div className={`absolute inset-0 backface-hidden rounded-2xl bg-[#3730A3] border-4 border-white shadow-lg flex items-center justify-center`}>
                 <Puzzle className="w-8 h-8 text-white/50" />
               </div>
               <div className={`absolute inset-0 backface-hidden [transform:rotateY(180deg)] rounded-2xl bg-white border-4 border-indigo-100 shadow-xl flex items-center justify-center`}>

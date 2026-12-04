@@ -8,12 +8,9 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowRight,
-  Sparkles,
   User,
   FileText,
   RefreshCw,
-  X,
-  ExternalLink,
   ShieldCheck
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -50,7 +47,6 @@ export default function StudentEnrollmentView() {
     }
   }, [token]);
 
-  // Live countdown
   useEffect(() => {
     if (!remainingMs || remainingMs <= 0) return;
     const interval = setInterval(() => {
@@ -71,7 +67,6 @@ export default function StudentEnrollmentView() {
     setErrorMessage("");
 
     try {
-      // 1. Try RPC first
       const { data: rpcData, error: rpcError } = await supabase.rpc("get_temp_enroll_class_info", {
         p_token: tokenToVerify,
       });
@@ -93,7 +88,6 @@ export default function StudentEnrollmentView() {
         return;
       }
 
-      // 2. Fallback: Query classes directly
       const { data: classRows, error: classErr } = await supabase
         .from("classes")
         .select("id, name, short_code, join_code, teacher_id, public_token, profiles!classes_teacher_id_fkey(full_name)")
@@ -158,7 +152,6 @@ export default function StudentEnrollmentView() {
     setSubmitError("");
 
     try {
-      // 1. Try RPC enroll
       const { data: rpcRes, error: rpcErr } = await supabase.rpc("enroll_student_by_temp_link", {
         p_token: token,
         p_student_name: cleanName,
@@ -172,17 +165,15 @@ export default function StudentEnrollmentView() {
           return;
         }
 
-        // Confetti celebration
         try {
           confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
-        } catch (e) {}
+        } catch (err) {}
 
         setEnrollmentResult(rpcRes);
         setSubmitting(false);
         return;
       }
 
-      // 2. Fallback: Check if student already enrolled, then insert if possible
       if (classInfo?.class_id) {
         const { data: existing } = await supabase
           .from("class_students")
@@ -194,7 +185,7 @@ export default function StudentEnrollmentView() {
         if (existing) {
           try {
             confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
-          } catch (e) {}
+          } catch (err) {}
 
           setEnrollmentResult({
             success: true,
@@ -209,7 +200,6 @@ export default function StudentEnrollmentView() {
           return;
         }
 
-        // Direct insert fallback
         const { data: newStudent, error: insertErr } = await supabase
           .from("class_students")
           .insert([
@@ -223,7 +213,6 @@ export default function StudentEnrollmentView() {
           .single();
 
         if (insertErr) {
-          // If RLS blocked insert, notify teacher needs to run SQL
           setSubmitError(
             "El sistema requiere la activación de la función en Supabase (ejecutar inscribir_alumnos_temporal.sql). Contacte a su docente."
           );
@@ -233,7 +222,7 @@ export default function StudentEnrollmentView() {
 
         try {
           confetti({ particleCount: 80, spread: 80, origin: { y: 0.6 } });
-        } catch (e) {}
+        } catch (err) {}
 
         setEnrollmentResult({
           success: true,
@@ -255,39 +244,42 @@ export default function StudentEnrollmentView() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] flex flex-col justify-between p-4 sm:p-6 font-sans">
+    <div className="min-h-screen technical-grid-bg text-[#14171F] flex flex-col justify-between p-4 sm:p-6">
       {/* Top Navbar */}
       <header className="max-w-md w-full mx-auto flex items-center justify-between py-2">
         <Link to="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-xs">
+          <div className="w-8 h-8 rounded-xl bg-[#3730A3] border border-[#2E278F] flex items-center justify-center text-white">
             <GraduationCap className="w-4 h-4" />
           </div>
-          <span className="font-['Outfit'] font-black text-slate-900 text-sm tracking-tight">Notyx Edu</span>
+          <span className="font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] text-sm tracking-tight">
+            Notyx Edu
+          </span>
         </Link>
-        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-white/80 px-2.5 py-1 rounded-lg border border-slate-200/80">
-          Inscripción Estudiantes
+        <span className="text-[10px] font-mono font-bold text-[#475063] uppercase tracking-wider bg-white px-2.5 py-1 rounded-lg border border-[#E2DEC9]">
+          Auto-Inscripción
         </span>
       </header>
 
       {/* Main Container */}
       <main className="max-w-md w-full mx-auto my-auto py-6">
         {loading ? (
-          <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-2xs text-center space-y-4">
-            <div className="w-10 h-10 rounded-full border-3 border-indigo-600 border-t-transparent animate-spin mx-auto" />
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Validando enlace de curso...</p>
+          <div className="bg-white rounded-2xl p-8 border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] text-center space-y-4">
+            <div className="w-9 h-9 rounded-full border-3 border-[#3730A3] border-t-transparent animate-spin mx-auto" />
+            <p className="text-xs font-mono font-bold text-[#6E7687] uppercase tracking-widest">
+              Validando enlace de curso...
+            </p>
           </div>
         ) : !token ? (
-          /* Manual Token Input */
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-2xs space-y-5 animate-in fade-in">
-            <div className="text-center space-y-1">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3 border border-indigo-100">
-                <Clock className="w-6 h-6" />
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] space-y-5 animate-in fade-in">
+            <div className="text-center space-y-1.5">
+              <div className="w-11 h-11 rounded-xl bg-[#EEF2FF] text-[#3730A3] flex items-center justify-center mx-auto mb-3 border border-[#C7D2FE]">
+                <Clock className="w-5 h-5" />
               </div>
-              <h2 className="text-xl font-['Outfit'] font-black text-slate-900 tracking-tight">
+              <h1 className="text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">
                 Inscripción a Materia
-              </h2>
-              <p className="text-xs text-slate-500 font-medium">
-                Ingresá el código temporal que te dio tu docente para anotarte.
+              </h1>
+              <p className="text-xs text-[#475063] font-medium">
+                Ingresá el código temporal que te dio tu docente para anotarte por única vez.
               </p>
             </div>
 
@@ -295,163 +287,154 @@ export default function StudentEnrollmentView() {
               <input
                 autoFocus
                 type="text"
-                placeholder="Ej: REG-8X9K"
+                placeholder="EJ: REG7X2"
                 value={manualToken}
                 onChange={(e) => setManualToken(e.target.value)}
-                className="w-full h-12 text-center uppercase font-mono font-bold text-base bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-indigo-600 transition-all placeholder:font-normal placeholder:text-slate-400"
+                className="w-full h-12 text-center uppercase font-mono font-bold text-base tracking-[0.2em] bg-[#F6F5F0] border border-[#D5D0BC] rounded-xl outline-none focus:bg-white focus:border-[#3730A3] focus:ring-3 focus:ring-[#3730A3]/15 transition-colors placeholder:font-normal placeholder:text-[#6E7687]"
               />
               <Button
                 type="submit"
                 disabled={!manualToken.trim()}
-                className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs uppercase tracking-wider shadow-xs active:scale-95 transition-all cursor-pointer"
+                className="w-full h-11 rounded-xl bg-[#14171F] hover:bg-[#232836] text-white font-bold text-xs uppercase tracking-wider"
               >
                 Continuar
               </Button>
             </form>
           </div>
         ) : errorStatus === "EXPIRED" ? (
-          /* Expired State */
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-2xs text-center space-y-4 animate-in fade-in">
-            <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-100">
-              <Clock className="w-7 h-7" />
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] text-center space-y-4 animate-in fade-in">
+            <div className="w-12 h-12 rounded-xl bg-[#FFFBEB] text-[#D97706] flex items-center justify-center mx-auto border border-[#FDE68A]">
+              <Clock className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200">
+              <span className="text-[11px] font-mono font-bold text-[#92400E] uppercase tracking-wider bg-[#FFFBEB] px-2.5 py-0.5 rounded-md border border-[#FDE68A]">
                 Enlace Expirado
               </span>
-              <h3 className="text-xl font-['Outfit'] font-black text-slate-900 tracking-tight mt-2">
-                Las inscripciones ya finalizaron
-              </h3>
-              <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
+              <h1 className="text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight mt-2.5">
+                Las inscripciones finalizaron
+              </h1>
+              <p className="text-xs text-[#475063] font-medium mt-1 leading-relaxed">
                 El tiempo de activación para este enlace temporal ha terminado o fue cerrado por el docente.
               </p>
               {classInfo?.class_name && (
-                <div className="mt-3 p-3 bg-slate-50 rounded-xl border border-slate-200/80 text-left">
-                  <p className="text-xs font-bold text-slate-800">{classInfo.class_name}</p>
-                  <p className="text-[11px] text-slate-500">Docente: {classInfo.teacher_name}</p>
+                <div className="mt-3 p-3 bg-[#F6F5F0] rounded-xl border border-[#E2DEC9] text-left">
+                  <p className="text-xs font-bold text-[#14171F]">{classInfo.class_name}</p>
+                  <p className="text-[11px] text-[#475063]">Docente: {classInfo.teacher_name}</p>
                 </div>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+            <p className="text-[11px] text-[#6E7687] leading-relaxed">
               Si aún necesitás anotarte, pedile a tu docente que vuelva a abrir el enlace temporal de inscripción.
             </p>
             <Button
               onClick={() => navigate("/")}
               variant="outline"
-              className="w-full h-11 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold"
+              className="w-full h-11 rounded-xl border border-[#E2DEC9] text-[#14171F] hover:bg-[#EFECE4] text-xs font-bold"
             >
-              Volver al Inicio
+              Volver al Terminal
             </Button>
           </div>
         ) : errorStatus ? (
-          /* Error / Not Found */
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-2xs text-center space-y-4 animate-in fade-in">
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
-              <AlertCircle className="w-7 h-7" />
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] text-center space-y-4 animate-in fade-in">
+            <div className="w-12 h-12 rounded-xl bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center mx-auto border border-[#FECACA]">
+              <AlertCircle className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-xl font-['Outfit'] font-black text-slate-900 tracking-tight">
+              <h1 className="text-xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">
                 Enlace no válido
-              </h3>
-              <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
+              </h1>
+              <p className="text-xs text-[#475063] font-medium mt-1 leading-relaxed">
                 {errorMessage || "No pudimos encontrar este código de inscripción."}
               </p>
             </div>
             <Button
               onClick={() => navigate("/")}
-              className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              className="w-full h-11 rounded-xl bg-[#14171F] hover:bg-[#232836] text-white text-xs font-bold"
             >
-              Volver al Inicio
+              Volver al Terminal
             </Button>
           </div>
         ) : enrollmentResult ? (
-          /* SUCCESS STATE */
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xl space-y-5 animate-in zoom-in-95 duration-300">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] space-y-5 animate-in zoom-in-95 duration-200">
             <div className="text-center space-y-2">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-100 shadow-xs">
-                <CheckCircle2 className="w-7 h-7" />
+              <div className="w-12 h-12 rounded-xl bg-[#ECFDF5] text-[#059669] flex items-center justify-center mx-auto border border-[#A7F3D0]">
+                <CheckCircle2 className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-widest bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                {enrollmentResult.already_enrolled ? "Ya registrado" : "Inscripción Exitosa"}
+              <span className="text-[10px] font-mono font-bold text-[#065F46] uppercase tracking-widest bg-[#ECFDF5] px-2.5 py-0.5 rounded-full border border-[#A7F3D0]">
+                {enrollmentResult.already_enrolled ? "Ya registrado" : "Inscripción Confirmada"}
               </span>
-              <h2 className="text-xl sm:text-2xl font-['Outfit'] font-black text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight">
                 ¡Bienvenido/a, {enrollmentResult.student?.student_name || studentName}!
-              </h2>
-              <p className="text-xs text-slate-500 font-medium">
+              </h1>
+              <p className="text-xs text-[#475063] font-medium">
                 {enrollmentResult.message || "Tu registro ha sido confirmado en el curso."}
               </p>
             </div>
 
-            {/* Student Info Card */}
-            <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase">Materia</span>
-                <span className="text-xs font-bold text-slate-900">{classInfo?.class_name}</span>
+            <div className="bg-[#F6F5F0] border border-[#E2DEC9] rounded-xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between border-b border-[#E2DEC9] pb-2">
+                <span className="text-[10px] font-mono font-bold text-[#6E7687] uppercase">Materia</span>
+                <span className="text-xs font-bold text-[#14171F]">{classInfo?.class_name}</span>
               </div>
-              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase">Docente</span>
-                <span className="text-xs font-medium text-slate-700">{classInfo?.teacher_name}</span>
+              <div className="flex items-center justify-between border-b border-[#E2DEC9] pb-2">
+                <span className="text-[10px] font-mono font-bold text-[#6E7687] uppercase">Docente</span>
+                <span className="text-xs font-semibold text-[#475063]">{classInfo?.teacher_name}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-400 uppercase">Estado</span>
-                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3" /> Alumno Activo
+                <span className="text-[10px] font-mono font-bold text-[#6E7687] uppercase">Estado</span>
+                <span className="text-[11px] font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-[#059669]" /> Alumno Activo
                 </span>
               </div>
             </div>
 
-            {/* Direct CTA */}
             {enrollmentResult.student?.public_token && (
               <div className="space-y-2 pt-1">
                 <Link
                   to={`/live/${enrollmentResult.student.public_token}`}
-                  className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider shadow-xs active:scale-95 transition-all flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-xl bg-[#3730A3] hover:bg-[#312E81] text-white font-bold text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
                 >
                   <span>Ver mi Ficha de Estudiante</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
-
-                <p className="text-[11px] text-center text-slate-400 font-medium">
+                <p className="text-[11px] text-center text-[#6E7687] font-medium">
                   Guardá este enlace en tus favoritos para ver tus notas y asistencia en vivo.
                 </p>
               </div>
             )}
           </div>
         ) : (
-          /* ACTIVE ENROLLMENT FORM */
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-2xs space-y-5 animate-in fade-in">
-            {/* Class Info Header */}
-            <div className="space-y-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E2DEC9] shadow-[0_6px_20px_-4px_rgba(20,23,31,0.06)] space-y-5 animate-in fade-in">
+            <div className="space-y-3 border-b border-[#EFECE4] pb-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#065F46] bg-[#ECFDF5] px-2.5 py-0.5 rounded-md border border-[#A7F3D0]">
+                  <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse" />
                   Inscripciones Abiertas
                 </span>
                 {remainingMs > 0 && (
-                  <span className="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-md">
-                    ⏳ {formatRemainingTime(remainingMs)}
+                  <span className="text-xs font-mono tabular-nums font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-0.5 rounded-md">
+                    {formatRemainingTime(remainingMs)}
                   </span>
                 )}
               </div>
 
               <div>
-                <h2 className="text-xl sm:text-2xl font-['Outfit'] font-black text-slate-900 tracking-tight leading-snug">
+                <h1 className="text-xl sm:text-2xl font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] tracking-tight leading-snug">
                   {classInfo?.class_name}
-                </h2>
-                <p className="text-xs font-medium text-slate-500 mt-0.5">
+                </h1>
+                <p className="text-xs font-medium text-[#475063] mt-0.5">
                   Docente: {classInfo?.teacher_name}
                 </p>
               </div>
             </div>
 
-            {/* Form */}
             <form onSubmit={handleEnrollSubmit} className="space-y-4">
               <div>
-                <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1.5">
-                  Tu Nombre y Apellido <span className="text-rose-500">*</span>
+                <label className="label">
+                  Tu Nombre y Apellido <span className="text-[#DC2626]">*</span>
                 </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <div className="input-wrapper">
+                  <User className="input-icon" />
                   <input
                     autoFocus
                     type="text"
@@ -459,37 +442,37 @@ export default function StudentEnrollmentView() {
                     placeholder="Ej: Mateo Lucas Martínez"
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-500/10 transition-all placeholder:text-slate-400"
+                    className="input input-with-icon"
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-[#6E7687] mt-1">
                   Ingresá tu nombre tal como figura en la lista del colegio.
                 </p>
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-1.5">
-                  DNI del Estudiante <span className="text-slate-400 font-normal lowercase">(opcional)</span>
+                <label className="label">
+                  DNI del Estudiante <span className="text-[#6E7687] font-normal lowercase">(opcional)</span>
                 </label>
-                <div className="relative">
-                  <FileText className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <div className="input-wrapper">
+                  <FileText className="input-icon" />
                   <input
                     type="text"
                     inputMode="numeric"
                     placeholder="Ej: 52283711"
                     value={studentDni}
                     onChange={(e) => setStudentDni(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-500/10 transition-all placeholder:text-slate-400 font-mono"
+                    className="input input-with-icon font-mono tabular-nums"
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-[#6E7687] mt-1">
                   Permite a tus familiares consultar tu boletín escolar.
                 </p>
               </div>
 
               {submitError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2 text-xs font-medium text-rose-700">
-                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl flex items-start gap-2 text-xs font-medium text-[#991B1B]">
+                  <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
                   <span>{submitError}</span>
                 </div>
               )}
@@ -497,7 +480,7 @@ export default function StudentEnrollmentView() {
               <Button
                 type="submit"
                 disabled={submitting || !studentName.trim()}
-                className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider shadow-xs active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+                className="w-full h-11 rounded-xl bg-[#3730A3] hover:bg-[#312E81] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 mt-2"
               >
                 {submitting ? (
                   <>
@@ -516,9 +499,8 @@ export default function StudentEnrollmentView() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="text-center py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-        Notyx Edu • Plataforma de Seguimiento Académico
+      <footer className="text-center py-2 text-[10px] font-mono font-bold text-[#6E7687] uppercase tracking-widest">
+        Notyx Edu · Plataforma de Seguimiento Académico
       </footer>
     </div>
   );

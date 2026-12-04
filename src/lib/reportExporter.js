@@ -1,3 +1,5 @@
+import { calculateCategoryAverages, formatAverageScore } from "./gradeCalculations";
+
 /**
  * Export class grades and attendance to CSV (compatible with Excel / Google Sheets)
  */
@@ -11,7 +13,14 @@ export function exportClassToCSV(className, students, criteria, grades, attendan
   filteredCriteria.forEach(c => {
     headers.push(`${c.name} (Max ${c.max_score})`);
   });
-  headers.push("Puntaje Total", "Promedio %", "Observaciones del Docente");
+  headers.push(
+    "Prom. Clases (/10)",
+    "Prom. TPs (/10)",
+    "Prom. Exámenes (/10)",
+    "Prom. General (/10)",
+    "Rendimiento %",
+    "Observaciones del Docente"
+  );
 
   // Build CSV rows
   const rows = [];
@@ -21,9 +30,6 @@ export function exportClassToCSV(className, students, criteria, grades, attendan
     const studentId = st.cs_id || st.id;
     const name = st.profiles?.full_name || st.student_name || st.name || "Sin nombre";
     const dni = st.dni || "—";
-    
-    let totalScore = 0;
-    let maxTotal = 0;
     
     const rowData = [dni, name];
 
@@ -54,15 +60,19 @@ export function exportClassToCSV(className, students, criteria, grades, attendan
       if (scoreVal !== undefined && scoreVal !== "" && scoreVal !== null) {
         const scoreNum = parseFloat(scoreVal);
         rowData.push(scoreNum);
-        totalScore += scoreNum;
-        maxTotal += Number(c.max_score || 10);
       } else {
         rowData.push("—");
       }
     });
 
-    const pct = maxTotal > 0 ? Math.round((totalScore / maxTotal) * 100) : 0;
-    rowData.push(totalScore, `${pct}%`);
+    const avgs = calculateCategoryAverages(filteredCriteria, (c) => grades[`${studentId}_${c.id}`]);
+    rowData.push(
+      formatAverageScore(avgs.classAvg),
+      formatAverageScore(avgs.tpAvg),
+      formatAverageScore(avgs.examAvg),
+      formatAverageScore(avgs.overallAvg),
+      avgs.overallPct !== null ? `${avgs.overallPct}%` : "—"
+    );
 
     // Student observation for this session
     const obsText = observations[studentId] || (typeof attRecord === "object" ? attRecord?.observation : "") || "—";
@@ -156,6 +166,9 @@ export function exportAcademicClosingToCSV(className, studentClosingData = []) {
   const headers = [
     "DNI",
     "Estudiante",
+    "Prom. Clases Anual",
+    "Prom. TPs Anual",
+    "Prom. Exámenes Anual",
     "Promedio 1ºC",
     "Asistencia 1ºC",
     "Promedio 2ºC",
@@ -172,11 +185,14 @@ export function exportAcademicClosingToCSV(className, studentClosingData = []) {
     const row = [
       item.dni || "—",
       item.name || "Sin nombre",
-      item.avg1 !== null && item.avg1 !== undefined ? item.avg1.toFixed(1) : "—",
+      formatAverageScore(item.annualBreakdown?.classAvg),
+      formatAverageScore(item.annualBreakdown?.tpAvg),
+      formatAverageScore(item.annualBreakdown?.examAvg),
+      formatAverageScore(item.avg1),
       `${item.att1Pct ?? 0}%`,
-      item.avg2 !== null && item.avg2 !== undefined ? item.avg2.toFixed(1) : "—",
+      formatAverageScore(item.avg2),
       `${item.att2Pct ?? 0}%`,
-      item.finalAvg !== null && item.finalAvg !== undefined ? item.finalAvg.toFixed(1) : "—",
+      formatAverageScore(item.finalAvg),
       `${item.finalAttPct ?? 0}%`,
       item.statusObj?.label || item.status || "Regular"
     ];
@@ -197,7 +213,7 @@ export function exportDetailedGradesMatrixToCSV(className, students, criteria, g
     const typeLabel = c.type === "exam" ? "[Examen]" : c.type === "assignment" ? "[TP]" : "[Clase]";
     headers.push(`${c.date || ""} ${typeLabel} ${c.cleanName || c.name} (Máx ${c.max_score || 10})`);
   });
-  headers.push("Promedio Clases", "Promedio Exám/TPs", "Promedio Total");
+  headers.push("Promedio Clases", "Promedio TPs", "Promedio Exámenes", "Promedio General");
 
   const rows = [];
   rows.push(headers.map(h => `"${(h || "").replace(/"/g, '""')}"`).join(","));
@@ -218,12 +234,13 @@ export function exportDetailedGradesMatrixToCSV(className, students, criteria, g
       }
     });
 
-    rowData.push(st.classAvg !== null && st.classAvg !== undefined ? st.classAvg.toFixed(1) : "—");
-    rowData.push(st.examAvg !== null && st.examAvg !== undefined ? st.examAvg.toFixed(1) : "—");
+    rowData.push(formatAverageScore(st.classAvg));
+    rowData.push(formatAverageScore(st.tpAvg));
+    rowData.push(formatAverageScore(st.examAvg));
     rowData.push(
       st.matrixTotalAvg !== null && st.matrixTotalAvg !== undefined
-        ? st.matrixTotalAvg.toFixed(1)
-        : (st.finalAvg !== null && st.finalAvg !== undefined ? st.finalAvg.toFixed(1) : "—")
+        ? formatAverageScore(st.matrixTotalAvg)
+        : formatAverageScore(st.finalAvg)
     );
 
     rows.push(rowData.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","));

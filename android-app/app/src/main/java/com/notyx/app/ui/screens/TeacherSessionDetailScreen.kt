@@ -1,5 +1,6 @@
 package com.notyx.app.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +76,7 @@ fun TeacherSessionDetailScreen(
     var attendanceStatusFilter by remember { mutableStateOf("all") } // "all", "present", "absent", "unrecorded"
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     val refreshData: (Boolean) -> Unit = { showLoading ->
         scope.launch {
@@ -121,6 +124,25 @@ fun TeacherSessionDetailScreen(
                     score = scoreVal
                 )
             )
+        }
+        grades = updated
+    }
+
+    val updateAllClassGradesLocally: (critIds: List<String>, studentIds: List<String>, score: Double) -> Unit = { cIds, sIds, scoreVal ->
+        val cIdSet = cIds.toSet()
+        val sIdSet = sIds.toSet()
+        val updated = grades.filterNot { it.criteriaId in cIdSet && it.classStudentId in sIdSet }.toMutableList()
+        cIds.forEach { cId ->
+            sIds.forEach { sId ->
+                updated.add(
+                    Grade(
+                        id = "temp_${System.currentTimeMillis()}_${sId}_$cId",
+                        classStudentId = sId,
+                        criteriaId = cId,
+                        score = scoreVal
+                    )
+                )
+            }
         }
         grades = updated
     }
@@ -588,17 +610,23 @@ fun TeacherSessionDetailScreen(
                                 updateGradesLocally(student.id, critIds, score)
                                 editingGradeInfo = null
                                 scope.launch {
-                                    teacherRepository.saveAllCriteriaGradesForStudent(
+                                    val res = teacherRepository.saveAllCriteriaGradesForStudent(
                                         student.id,
                                         critIds,
                                         score
                                     )
+                                    res.onFailure { e ->
+                                        Toast.makeText(context, "Error al guardar notas: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                    }
                                 }
                             } else {
                                 updateGradesLocally(student.id, listOf(crit.id), score)
                                 editingGradeInfo = null
                                 scope.launch {
-                                    teacherRepository.saveGrade(student.id, crit.id, score)
+                                    val res = teacherRepository.saveGrade(student.id, crit.id, score)
+                                    res.onFailure { e ->
+                                        Toast.makeText(context, "Error al guardar nota: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                    }
                                 }
                             }
                         }
@@ -672,11 +700,14 @@ fun TeacherSessionDetailScreen(
                                     updateGradesLocally(student.id, critIds, score)
                                     studentForBulkGrade = null
                                     scope.launch {
-                                        teacherRepository.saveAllCriteriaGradesForStudent(
+                                        val res = teacherRepository.saveAllCriteriaGradesForStudent(
                                             student.id,
                                             critIds,
                                             score
                                         )
+                                        res.onFailure { e ->
+                                            Toast.makeText(context, "Error al guardar notas: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
@@ -703,11 +734,14 @@ fun TeacherSessionDetailScreen(
                                     updateGradesLocally(student.id, critIds, score)
                                     studentForBulkGrade = null
                                     scope.launch {
-                                        teacherRepository.saveAllCriteriaGradesForStudent(
+                                        val res = teacherRepository.saveAllCriteriaGradesForStudent(
                                             student.id,
                                             critIds,
                                             score
                                         )
+                                        res.onFailure { e ->
+                                            Toast.makeText(context, "Error al guardar notas: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
@@ -742,11 +776,14 @@ fun TeacherSessionDetailScreen(
                             updateGradesLocally(student.id, critIds, score)
                             studentForBulkGrade = null
                             scope.launch {
-                                teacherRepository.saveAllCriteriaGradesForStudent(
+                                val res = teacherRepository.saveAllCriteriaGradesForStudent(
                                     student.id,
                                     critIds,
                                     score
                                 )
+                                res.onFailure { e ->
+                                    Toast.makeText(context, "Error al guardar notas: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                }
                             }
                         }
                     },
@@ -769,9 +806,9 @@ fun TeacherSessionDetailScreen(
         )
     }
 
-    // Modal: Calificar Criterio a Toda la Clase (Optimista Instantáneo)
+    // Modal: Calificar a Toda la Clase (Optimista Instantáneo)
     if (showClassBulkGradeDialog && criteriaList.isNotEmpty()) {
-        var selectedCritId by remember { mutableStateOf(criteriaList.first().id) }
+        var selectedCritId by remember { mutableStateOf("ALL") } // "ALL" para todos los criterios o ID específico
         var bulkScoreInput by remember { mutableStateOf("10") }
         val scorePresets = listOf(10, 9, 8, 7, 6, 5, 4, 1)
 
@@ -782,7 +819,7 @@ fun TeacherSessionDetailScreen(
                     Icon(Icons.Rounded.Groups, contentDescription = null, tint = PrimaryIndigo)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Calificar Criterio a Toda la Clase",
+                        text = if (selectedCritId == "ALL") "Calificar Toda la Clase" else "Calificar Criterio a la Clase",
                         fontWeight = FontWeight.Black,
                         fontSize = 17.sp
                     )
@@ -791,13 +828,42 @@ fun TeacherSessionDetailScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Seleccioná el criterio a calificar:",
+                        text = "Seleccioná el aspecto a calificar:",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            val isAll = selectedCritId == "ALL"
+                            Surface(
+                                modifier = Modifier.clickable { selectedCritId = "ALL" },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isAll) PrimaryIndigo else Color(0xFFEFF6FF),
+                                border = if (isAll) null else androidx.compose.foundation.BorderStroke(1.dp, PrimaryIndigo.copy(alpha = 0.5f))
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Bolt,
+                                        contentDescription = null,
+                                        tint = if (isAll) Color.White else PrimaryIndigo,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Todos los criterios (${criteriaList.size})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isAll) Color.White else PrimaryIndigo
+                                    )
+                                }
+                            }
+                        }
+
                         items(items = criteriaList, key = { it.id }) { crit ->
                             val isSel = crit.id == selectedCritId
                             Surface(
@@ -820,7 +886,12 @@ fun TeacherSessionDetailScreen(
                     }
 
                     Text(
-                        text = "Nota a asignar a los ${students.size} alumnos:",
+                        text = if (selectedCritId == "ALL") {
+                            "Nota a asignar a los ${students.size} alumnos en los ${criteriaList.size} criterios:"
+                        } else {
+                            val cName = criteriaList.firstOrNull { it.id == selectedCritId }?.name ?: "este criterio"
+                            "Nota a asignar a los ${students.size} alumnos en '$cName':"
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
@@ -848,7 +919,7 @@ fun TeacherSessionDetailScreen(
                     OutlinedTextField(
                         value = bulkScoreInput,
                         onValueChange = { bulkScoreInput = it },
-                        label = { Text("Nota") },
+                        label = { Text("Nota (0 - 10)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
@@ -862,14 +933,33 @@ fun TeacherSessionDetailScreen(
                         val score = bulkScoreInput.toDoubleOrNull()
                         if (score != null && score in 0.0..10.0) {
                             val studentIds = students.map { it.id }
-                            updateClassGradeLocally(selectedCritId, studentIds, score)
+                            val isAll = selectedCritId == "ALL"
+                            val critIds = if (isAll) criteriaList.map { it.id } else listOf(selectedCritId)
+
+                            if (isAll) {
+                                updateAllClassGradesLocally(critIds, studentIds, score)
+                            } else {
+                                updateClassGradeLocally(selectedCritId, studentIds, score)
+                            }
                             showClassBulkGradeDialog = false
+
                             scope.launch {
-                                teacherRepository.saveCriteriaGradeForClass(
-                                    selectedCritId,
-                                    studentIds,
-                                    score
-                                )
+                                val result = if (isAll) {
+                                    teacherRepository.saveAllSessionGradesForClass(
+                                        critIds,
+                                        studentIds,
+                                        score
+                                    )
+                                } else {
+                                    teacherRepository.saveCriteriaGradeForClass(
+                                        selectedCritId,
+                                        studentIds,
+                                        score
+                                    )
+                                }
+                                result.onFailure { e ->
+                                    Toast.makeText(context, "Error al guardar notas: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                }
                             }
                         }
                     },
@@ -877,7 +967,10 @@ fun TeacherSessionDetailScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryIndigo),
                     enabled = bulkScoreInput.toDoubleOrNull() != null
                 ) {
-                    Text("Calificar Toda la Clase", fontWeight = FontWeight.Bold)
+                    Text(
+                        if (selectedCritId == "ALL") "Calificar Toda la Clase (${criteriaList.size} criterios)" else "Calificar Criterio a la Clase",
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -1544,7 +1637,10 @@ fun TeacherSessionDetailScreen(
                                                 }
                                                 attendances = updated
                                                 scope.launch {
-                                                    teacherRepository.markAllPresent(currentSessionId, studentIds)
+                                                    val res = teacherRepository.markAllPresent(currentSessionId, studentIds)
+                                                    res.onFailure { e ->
+                                                        Toast.makeText(context, "Error al guardar asistencia: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                                    }
                                                 }
                                             },
                                             modifier = Modifier.weight(1f),
@@ -1573,7 +1669,10 @@ fun TeacherSessionDetailScreen(
                                                 }
                                                 attendances = updated
                                                 scope.launch {
-                                                    teacherRepository.markAllAbsent(currentSessionId, studentIds)
+                                                    val res = teacherRepository.markAllAbsent(currentSessionId, studentIds)
+                                                    res.onFailure { e ->
+                                                        Toast.makeText(context, "Error al guardar asistencia: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                                    }
                                                 }
                                             },
                                             modifier = Modifier.weight(1f),
@@ -1699,7 +1798,10 @@ fun TeacherSessionDetailScreen(
                                                 )
                                                 attendances = attendances.filterNot { it.classStudentId == student.id } + newAtt
                                                 scope.launch {
-                                                    teacherRepository.setAttendanceStatus(student.id, currentSessionId, nextStatus)
+                                                    val res = teacherRepository.setAttendanceStatus(student.id, currentSessionId, nextStatus)
+                                                    res.onFailure { e ->
+                                                        Toast.makeText(context, "Error al guardar asistencia: ${e.message}", Toast.LENGTH_LONG).show(); refreshData(false)
+                                                    }
                                                 }
                                             },
                                             shape = RoundedCornerShape(12.dp),

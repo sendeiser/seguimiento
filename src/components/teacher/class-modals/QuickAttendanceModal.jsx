@@ -56,21 +56,21 @@ export default function QuickAttendanceModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-100 shadow-2xl p-6 sm:p-7 space-y-6 overflow-hidden">
+    <div className="modal-backdrop">
+      <div className="modal max-w-lg space-y-5 overflow-hidden">
         {/* Header */}
         <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-['Outfit'] font-black text-lg flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-[#14171F] text-white font-['Bricolage_Grotesque'] font-bold text-lg flex items-center justify-center shrink-0">
               {getStudentName(student)[0]}
             </div>
             <div>
-              <h3 className="text-lg font-['Outfit'] font-black text-slate-900 leading-tight">
+              <h3 className="text-lg font-['Bricolage_Grotesque'] font-extrabold text-[#14171F] leading-tight">
                 {getStudentName(student)}
               </h3>
               <div className="flex items-center gap-2 mt-1">
-                <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-xs font-medium text-[#475063] flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-[#6E7687]" />
                   Clase:{" "}
                   {(() => {
                     const [y, m, d] = session.date.split("-");
@@ -78,7 +78,7 @@ export default function QuickAttendanceModal({
                     return format(dObj, "d 'de' MMMM, yyyy", { locale: es });
                   })()}
                 </span>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700">
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-lg bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]">
                   {session.cuatrimestre || 1}º Cuat.
                 </span>
               </div>
@@ -87,15 +87,15 @@ export default function QuickAttendanceModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#6E7687] hover:text-[#14171F] hover:bg-[#EFECE4] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Status Selection Cards */}
         <div className="space-y-2">
-          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
+          <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] block">
             Estado de Asistencia
           </label>
           <div className="grid grid-cols-2 gap-2.5">
@@ -104,36 +104,28 @@ export default function QuickAttendanceModal({
                 key: "present",
                 label: "Presente (P)",
                 desc: "Asistió a clase",
-                borderActive:
-                  "border-emerald-500 bg-emerald-50/80 text-emerald-900 shadow-sm shadow-emerald-500/10",
-                badge: "bg-emerald-600 text-white",
+                borderActive: "border-[#059669] bg-[#ECFDF5] text-[#065F46]",
                 icon: CheckCircle2,
               },
               {
                 key: "late",
                 label: "Tarde (T)",
                 desc: "Llegó con demora",
-                borderActive:
-                  "border-amber-500 bg-amber-50/80 text-amber-900 shadow-sm shadow-amber-500/10",
-                badge: "bg-amber-600 text-white",
+                borderActive: "border-[#D97706] bg-[#FFFBEB] text-[#92400E]",
                 icon: Clock,
               },
               {
                 key: "justified",
                 label: "Justificado (J)",
                 desc: "Falta justificada",
-                borderActive:
-                  "border-purple-500 bg-purple-50/80 text-purple-900 shadow-sm shadow-purple-500/10",
-                badge: "bg-purple-600 text-white",
+                borderActive: "border-[#3730A3] bg-[#EEF2FF] text-[#1E1B4B]",
                 icon: ShieldAlert,
               },
               {
                 key: "absent",
                 label: "Ausente (A)",
                 desc: "No asistió",
-                borderActive:
-                  "border-rose-500 bg-rose-50/80 text-rose-900 shadow-sm shadow-rose-500/10",
-                badge: "bg-rose-600 text-white",
+                borderActive: "border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]",
                 icon: X,
               },
             ].map((s) => {
@@ -144,17 +136,17 @@ export default function QuickAttendanceModal({
                   key={s.key}
                   type="button"
                   onClick={() => setCurrentStatus(s.key)}
-                  className={`p-3.5 rounded-2xl border text-left transition-all relative ${
+                  className={`p-3.5 rounded-xl border text-left transition-[background-color,border-color,color] duration-150 cursor-pointer ${
                     isSelected
                       ? s.borderActive
-                      : "border-slate-200 bg-slate-50/50 hover:bg-slate-100/60 text-slate-700"
+                      : "border-[#D5D0BC] bg-[#F6F5F0] hover:bg-[#EFECE4] text-[#14171F]"
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-['Outfit'] font-black text-xs">{s.label}</span>
+                    <span className="font-['Bricolage_Grotesque'] font-bold text-xs">{s.label}</span>
                     <Icon className={`w-4 h-4 ${isSelected ? "opacity-100" : "opacity-40"}`} />
                   </div>
-                  <p className="text-[11px] font-medium text-slate-500 mt-0.5">{s.desc}</p>
+                  <p className="text-[11px] font-medium opacity-75 mt-0.5">{s.desc}</p>
                 </button>
               );
             })}
@@ -164,8 +156,8 @@ export default function QuickAttendanceModal({
         {/* Pedagogical Observations */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
-              <MessageSquareQuote className="w-3.5 h-3.5 text-indigo-500" />
+            <label className="text-[10px] font-bold uppercase tracking-widest text-[#6E7687] flex items-center gap-1.5">
+              <MessageSquareQuote className="w-3.5 h-3.5 text-[#3730A3]" />
               Observación Pedagógica (Opcional)
             </label>
             <div className="flex items-center gap-2">
@@ -173,10 +165,10 @@ export default function QuickAttendanceModal({
                 <button
                   type="button"
                   onClick={handleToggleVoice}
-                  className={`text-[11px] font-bold px-2 py-1 rounded-lg flex items-center gap-1 transition-all border cursor-pointer ${
+                  className={`text-[11px] font-semibold px-2 py-1 rounded-lg flex items-center gap-1 transition-colors border cursor-pointer ${
                     isListening
-                      ? "bg-rose-600 text-white border-rose-600 ring-2 ring-rose-400/30 animate-pulse"
-                      : "bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 border-slate-200"
+                      ? "bg-[#DC2626] text-white border-[#DC2626]"
+                      : "bg-[#F6F5F0] hover:bg-[#FEF2F2] hover:text-[#DC2626] text-[#475063] border-[#D5D0BC]"
                   }`}
                   title="Dictar nota por voz con tu micrófono"
                 >
@@ -187,7 +179,7 @@ export default function QuickAttendanceModal({
                     </>
                   ) : (
                     <>
-                      <Mic className="w-3 h-3 text-rose-500" />
+                      <Mic className="w-3 h-3 text-[#DC2626]" />
                       <span>Dictar</span>
                     </>
                   )}
@@ -197,20 +189,20 @@ export default function QuickAttendanceModal({
                 <button
                   type="button"
                   onClick={() => setObsText("")}
-                  className="text-[10px] font-bold text-slate-400 hover:text-rose-600 cursor-pointer"
+                  className="text-[10px] font-bold text-[#6E7687] hover:text-[#DC2626] cursor-pointer"
                 >
                   Borrar nota
                 </button>
               )}
             </div>
           </div>
-          <p className="text-xs text-slate-500 font-medium">
+          <p className="text-xs text-[#475063] font-medium">
             Esta observación aparecerá en el informe descargable/imprimible del alumno para esta fecha:
           </p>
 
           {isListening && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-200 text-rose-700 text-xs font-medium animate-pulse">
-              <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping shrink-0" />
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs font-medium">
+              <span className="w-2 h-2 rounded-full bg-[#DC2626] animate-ping shrink-0" />
               <span>Escuchando... dictá tu observación en voz alta.</span>
             </div>
           )}
@@ -218,20 +210,20 @@ export default function QuickAttendanceModal({
           {/* Quick Preset Tags */}
           <div className="flex flex-wrap gap-1.5">
             {[
-              "💡 Gran participación",
-              "⭐ Trabajo destacado",
-              "📋 Tarea incompleta",
-              "⏳ Llegó tarde",
-              "💬 Conversa en clase",
-              "🩺 Retiro temprano",
-              "🎯 Buen desempeño",
-              "⚠️ Requiere refuerzo",
+              "Gran participación",
+              "Trabajo destacado",
+              "Tarea incompleta",
+              "Llegó tarde",
+              "Conversa en clase",
+              "Retiro temprano",
+              "Buen desempeño",
+              "Requiere refuerzo",
             ].map((tag, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => setObsText((prev) => (prev ? `${prev}. ${tag}` : tag))}
-                className="text-[11px] font-bold bg-indigo-50/60 text-indigo-700 hover:bg-indigo-100 border border-indigo-100 px-2.5 py-1 rounded-xl transition-all cursor-pointer"
+                className="text-[11px] font-semibold bg-[#F6F5F0] text-[#475063] hover:text-[#3730A3] hover:bg-[#EEF2FF] border border-[#D5D0BC] hover:border-[#C7D2FE] px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
               >
                 {tag}
               </button>
@@ -243,18 +235,18 @@ export default function QuickAttendanceModal({
             value={obsText}
             onChange={(e) => setObsText(e.target.value)}
             placeholder="Escribe o dicta notas sobre participación, conducta, tareas o motivos de inasistencia..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all resize-none shadow-xs"
+            className="w-full bg-[#F6F5F0] border border-[#D5D0BC] rounded-xl p-3 text-xs font-medium text-[#14171F] outline-none focus:bg-white focus:border-[#3730A3] focus:ring-2 focus:ring-[#3730A3]/20 transition-[border-color,background-color,box-shadow] duration-150 resize-none"
           />
         </div>
 
         {/* Modal Actions */}
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2DEC9]">
           <Button
             type="button"
             variant="ghost"
             onClick={onClose}
             disabled={savingQuickAtt}
-            className="rounded-xl h-11 px-5 font-bold text-slate-500 text-xs"
+            className="rounded-xl h-10 px-4 font-semibold text-[#475063] hover:bg-[#EFECE4] text-xs cursor-pointer"
           >
             Cancelar
           </Button>
@@ -262,7 +254,7 @@ export default function QuickAttendanceModal({
             type="button"
             onClick={handleStatusSave}
             disabled={savingQuickAtt}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-11 px-6 font-['Outfit'] font-black text-xs uppercase tracking-wider shadow-md shadow-indigo-600/20 flex items-center gap-2"
+            className="bg-[#3730A3] hover:bg-[#2A2380] text-white rounded-xl h-10 px-5 font-semibold text-xs tracking-wide flex items-center gap-2 cursor-pointer"
           >
             {savingQuickAtt ? (
               "Guardando..."
